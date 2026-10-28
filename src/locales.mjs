@@ -1,3 +1,4 @@
+import { restartCopy } from './restart-copy.mjs';
 export const languages = { en: 'English', 'zh-hans': '简体中文', ko: '한국어' };
 export const copy = {
  en: {
@@ -15,19 +16,19 @@ export const copy = {
   pages: {
    about: { title: 'A small game about the lives we choose', sections: [
     ['What this game explores', '1 in 8 Billion is an independent browser game maintained by git-sanbu. This edition explores everyday decisions through a fictional story of twelve chapters. It uses newly written scenarios, a new game engine, and a new visual design.'],
-    ['How the world works', 'You begin at age 18 with four game scores. Each decision moves the story forward by five years. A scenario code selects your situations; your choices shape your scores. The game does not draw a real person, assign a country, or estimate anyone’s life chances.'],
+    ['How the world works', 'You begin at age 18 with four game scores. Choose three talents and distribute twenty starting points. Twelve decisions move the story forward by five years each; four conditional annual events unfold between decisions. A scenario code, your build, and earlier decisions shape what happens. The game does not draw a real person, assign a country, or estimate anyone’s life chances.'],
     ['Who maintains this site', 'The maintainer of 1in8b.run is git-sanbu. This site is independently operated and is not operated by or affiliated with 1in8b.life. For support, content concerns, and copyright notices, use the maintainer’s GitHub issue tracker. Do not include private information in public issues.']
    ]},
    help: { title: 'One choice at a time', sections: [
-    ['Begin and choose', 'Select “Begin a life”, read the situation, and choose one of three options. The effects listed under each option are fictional game points. Scores stay between 0 and 100; changes at either limit are capped. After a choice, continue to the next chapter.'],
+    ['Begin and choose', 'Select “Build a new life”, choose three compatible talents from eight, and distribute exactly twenty points (0–10 per priority). You may redraw talents twice for free. Then read each situation and choose one of three options. A disabled option explains its game-score requirement. Four annual events follow each decision; matched talents may activate once per chapter. The effects listed under each option are fictional game points. Scores stay between 0 and 100; changes at either limit are capped. After a choice, continue to the next chapter.'],
     ['Return later', 'Your scenario code and choices are saved automatically in local storage on this browser and device. There is no account or cloud synchronization. Private browsing, blocked storage, or clearing site data can remove your progress. The game displays a message if saving fails.'],
-    ['Finish, share, or try again', 'After twelve choices you can read your journal and download a text copy. A scenario link gives someone the same situations without sharing your choices. Starting a new life replaces the current save after confirmation.'],
+    ['Finish, share, or try again', 'After twelve choices you can read your journal and download a text copy. A scenario link shares the starting world and rules. Other players choose their own build; their later events can differ. Completed new-edition lives add achievements, discovered events, and used talents to a local collection. One chosen talent can be guaranteed in the next draft, still using one of three picks. Starting a new life replaces the current save after confirmation. Earlier choices-edition saves retain their original rules.'],
     ['Use another language', 'English, Simplified Chinese, and Korean are available. Switching between these languages preserves your current life in the same browser. Older language editions and old game pages have been retired.']
    ]},
    privacy: { title: 'Privacy, plainly', sections: [
-    ['What stays on your device', 'The game stores a scenario code, a version number, and your choice numbers in browser local storage under 1in8b-original-choices-v1. It does not request a name, email address, birthday, location, or account. You can remove this save using your browser’s site-data controls.'],
+    ['What stays on your device', 'The game stores a scenario code, a version number, your chosen talents, initial allocation, and choice numbers in browser local storage under 1in8b-original-choices-v1. Completed-life collection data and an optional carried talent use 1in8b-restart-profile-v1. It does not request a name, email address, birthday, location, or account. You can remove this save using your browser’s site-data controls.'],
     ['Hosting and network requests', 'Cloudflare hosts this site and receives ordinary request metadata, such as an IP address, requested URL, and browser information, to deliver and protect the service. Hosting logs may be processed by Cloudflare. This edition loads no advertising, analytics, remote fonts, or third-party game scripts.'],
-    ['Sharing and downloads', 'The optional share link includes only a scenario code in its URL. Your decisions stay in this browser. Downloading a story creates a text file on your device. Clipboard access is requested only when you press the copy-link button.'],
+    ['Sharing and downloads', 'The optional share link includes a scenario code and, for the new edition, a rules-version number in its URL. Your decisions stay in this browser. Downloading a story creates a text file on your device. Clipboard access is requested only when you press the copy-link button.'],
     ['Contact and external links', 'The support link opens GitHub, whose own privacy terms apply. Public issues are visible to others. Contact git-sanbu through the linked issue tracker for questions or a private contact route; do not post sensitive details publicly.']
    ]},
    terms: { title: 'Terms for this game', sections: [
@@ -53,19 +54,19 @@ export const copy = {
   pages: {
    about: { title: '关于那些由选择组成的人生', sections: [
     ['这个游戏想探索什么', '1 in 8 Billion 是由 git-sanbu 维护的独立浏览器游戏。本版本用十二个虚构章节探索日常选择，使用重新编写的情境、全新游戏引擎和视觉设计。'],
-    ['游戏世界怎样运转', '从 18 岁开始，你有四项游戏分数。每次选择将时间推进五年。情境代码决定会遇到的事情，选择影响分数。游戏不会抽取真实人物、分配出生国家或估算任何人的人生概率。'],
+    ['游戏世界怎样运转', '从 18 岁开始，你有四项游戏分数。先选择三种天赋并分配二十点初始属性。十二次选择各推进五年，其间每次展开四个有条件的年度事件。情境代码、开局配置和此前决定共同影响故事。游戏不会抽取真实人物、分配出生国家或估算任何人的人生概率。'],
     ['谁在维护本站', '1in8b.run 的维护者是 git-sanbu。本站独立运营，并非由 1in8b.life 运营，也与其无隶属关系。支持请求、内容疑问和版权通知可通过维护者的 GitHub 问题追踪入口联系。请勿在公开问题中填写私人信息。']
    ]},
    help: { title: '一次，做一个选择', sections: [
-    ['开始与选择', '点击“开启一段人生”，阅读情境，在三个选项中选择一个。选项下的影响均为虚构游戏点数。各项分数介于 0 到 100 之间，超出边界的变化会被截断。作出决定后，继续下一章。'],
+    ['开始与选择', '点击“构建一段新人生”，从八张天赋牌中选三张兼容天赋，再恰好分配二十点初始属性，每项 0–10 点。每次开局可免费重抽天赋两次。随后阅读情境，从三个选项中选择；不可用选项会说明游戏分数要求。每次选择后展开四个年度事件，匹配的天赋每章最多触发一次。选项下的影响均为虚构游戏点数。各项分数介于 0 到 100 之间，超出边界的变化会被截断。作出决定后，继续下一章。'],
     ['稍后继续', '情境代码和选择会自动保存在当前设备、当前浏览器的本地存储中。没有账号和云端同步。无痕模式、禁用存储或清除网站数据可能删除进度。保存失败时，游戏会显示提示。'],
-    ['结局、分享与重来', '完成十二个选择后，可回顾记录并下载文本。情境链接让他人遇到同一组事情，但不包含你的选择。确认后开启新人生会替换当前存档。'],
+    ['结局、分享与重来', '完成十二个选择后，可回顾记录并下载文本。情境链接分享开局世界与规则，他人的配置和选择会使后续事件不同。新版完成人生后会记录成就、发现的事件及使用过的天赋。可指定一种本局天赋保证出现在下次抽取中，仍占三个名额之一。确认后开启新人生会替换当前存档。此前选择篇的存档按原有规则继续。'],
     ['切换语言', '提供英文、简体中文和韩文。在同一浏览器中切换这三种语言会保留当前人生。旧版其他语言及旧游戏页面已下线。']
    ]},
    privacy: { title: '清楚说明隐私', sections: [
-    ['哪些信息留在设备上', '游戏将情境代码、版本号和选项序号保存到浏览器本地存储，键名为 1in8b-original-choices-v1。不要求姓名、邮箱、生日、位置或账号。你可以通过浏览器的网站数据设置删除存档。'],
+    ['哪些信息留在设备上', '游戏将情境代码、版本号、选择的天赋、初始点数和选项序号保存到浏览器本地存储，键名为 1in8b-original-choices-v1。已完成人生的收藏和可选继承天赋保存在 1in8b-restart-profile-v1。不要求姓名、邮箱、生日、位置或账号。你可以通过浏览器的网站数据设置删除存档。'],
     ['托管与网络请求', 'Cloudflare 托管本站，并接收 IP 地址、请求网址、浏览器信息等常规请求元数据，以提供和保护服务。托管日志可能由 Cloudflare 处理。本版本不加载广告、统计脚本、远程字体或第三方游戏脚本。'],
-    ['分享与下载', '可选的分享链接仅在网址中包含情境代码。你的决定保留在当前浏览器。下载故事会在设备上生成文本文件。只有点击复制链接按钮时，才会请求剪贴板写入。'],
+    ['分享与下载', '可选的分享链接包含情境代码，新版还包含规则版本号。你的决定保留在当前浏览器。下载故事会在设备上生成文本文件。只有点击复制链接按钮时，才会请求剪贴板写入。'],
     ['联系与外部链接', '支持入口打开 GitHub，并适用其隐私条款。公开问题对其他人可见。如有疑问或需要私下联系渠道，可通过问题追踪入口联系 git-sanbu；请勿公开发布敏感详情。']
    ]},
    terms: { title: '游戏使用条款', sections: [
@@ -91,19 +92,19 @@ export const copy = {
   pages: {
    about: { title: '선택으로 만들어 가는 작은 삶의 게임', sections: [
     ['이 게임이 살펴보는 것', '1 in 8 Billion은 git-sanbu가 관리하는 독립 브라우저 게임입니다. 이 버전은 열두 개의 가상 장면으로 일상의 선택을 살펴봅니다. 새로 쓴 상황, 새 게임 엔진, 새로운 시각 디자인을 사용합니다.'],
-    ['게임 세계의 규칙', '18세에 네 가지 게임 점수로 시작합니다. 선택할 때마다 5년이 흐릅니다. 상황 코드가 만날 사건을 정하고 선택이 점수를 바꿉니다. 실제 인물을 추첨하거나 출생 국가를 배정하거나 누군가의 삶의 확률을 추산하지 않습니다.'],
+    ['게임 세계의 규칙', '18세에 네 가지 게임 점수로 시작합니다. 재능 세 가지를 고르고 시작 점수 20점을 배분합니다. 열두 번의 선택마다 5년이 흐르고 그 사이에 조건에 따른 사건 네 개가 펼쳐집니다. 상황 코드와 시작 설정, 이전 선택이 이야기를 바꿉니다. 실제 인물을 추첨하거나 출생 국가를 배정하거나 누군가의 삶의 확률을 추산하지 않습니다.'],
     ['사이트 관리자', '1in8b.run의 관리자는 git-sanbu입니다. 이 사이트는 독립적으로 운영되며 1in8b.life에서 운영하거나 그곳과 제휴하지 않습니다. 지원 요청, 콘텐츠 문의, 저작권 통지는 관리자의 GitHub 이슈 링크를 이용하세요. 공개 이슈에 개인 정보를 적지 마세요.']
    ]},
    help: { title: '한 번에 하나씩 선택하세요', sections: [
-    ['시작과 선택', '“새로운 삶 시작하기”를 누르고 상황을 읽은 뒤 세 가지 중 하나를 선택하세요. 각 선택 아래의 효과는 가상의 게임 점수입니다. 점수 범위는 0에서 100이며 경계를 넘는 변화는 제한됩니다. 선택한 다음에는 다음 장으로 넘어가세요.'],
+    ['시작과 선택', '“새로운 삶 만들기”를 누르고 여덟 재능 중 함께 쓸 수 있는 세 개를 고른 뒤 20점을 항목별 0~10점으로 배분하세요. 무료로 두 번 다시 뽑을 수 있습니다. 각 상황에서 세 가지 중 하나를 고르세요. 잠긴 선택에는 필요한 점수가 표시됩니다. 결정 뒤 사건 네 개가 펼쳐지고 관련 재능은 장마다 한 번까지 발동합니다. 각 선택 아래의 효과는 가상의 게임 점수입니다. 점수 범위는 0에서 100이며 경계를 넘는 변화는 제한됩니다. 선택한 다음에는 다음 장으로 넘어가세요.'],
     ['나중에 이어 하기', '상황 코드와 선택은 현재 기기와 브라우저의 로컬 저장소에 자동 저장됩니다. 계정이나 클라우드 동기화는 없습니다. 비공개 탐색, 저장 차단, 사이트 데이터 삭제로 진행 상황이 사라질 수 있습니다. 저장 실패 시 안내가 표시됩니다.'],
-    ['마무리, 공유, 다시 시작', '열두 번 선택한 뒤 기록을 읽거나 텍스트 파일로 내려받을 수 있습니다. 상황 링크는 같은 사건을 보여 주지만 내 선택은 포함하지 않습니다. 확인 후 새 삶을 시작하면 현재 저장 내용을 덮어씁니다.'],
+    ['마무리, 공유, 다시 시작', '열두 번 선택한 뒤 기록을 읽거나 텍스트 파일로 내려받을 수 있습니다. 상황 링크는 시작 세계와 규칙을 공유하며 다른 플레이어의 설정과 선택에 따라 이후 사건이 달라질 수 있습니다. 새 버전의 삶을 마치면 업적, 발견한 사건, 사용한 재능이 수집됩니다. 재능 하나가 다음 뽑기에 반드시 나오도록 지정할 수 있으며 세 자리 중 하나를 사용합니다. 확인 후 새 삶을 시작하면 현재 저장 내용을 덮어씁니다. 이전 선택 버전의 저장은 원래 규칙으로 이어집니다.'],
     ['언어 바꾸기', '영어, 중국어 간체, 한국어를 지원합니다. 같은 브라우저에서 이 세 언어를 바꾸어도 현재 삶은 유지됩니다. 예전의 다른 언어 버전과 게임 페이지는 종료되었습니다.']
    ]},
    privacy: { title: '개인정보를 알기 쉽게', sections: [
-    ['기기에 남는 정보', '상황 코드, 버전 번호, 선택 번호를 브라우저 로컬 저장소의 1in8b-original-choices-v1 키에 저장합니다. 이름, 이메일, 생일, 위치, 계정을 요구하지 않습니다. 브라우저의 사이트 데이터 설정에서 저장 내용을 지울 수 있습니다.'],
+    ['기기에 남는 정보', '상황 코드, 버전 번호, 고른 재능, 시작 점수, 선택 번호를 브라우저 로컬 저장소의 1in8b-original-choices-v1 키에 저장합니다. 마친 삶의 수집 기록과 선택한 계승 재능은 1in8b-restart-profile-v1에 저장합니다. 이름, 이메일, 생일, 위치, 계정을 요구하지 않습니다. 브라우저의 사이트 데이터 설정에서 저장 내용을 지울 수 있습니다.'],
     ['호스팅과 네트워크 요청', 'Cloudflare가 사이트를 호스팅하며 서비스 제공과 보호를 위해 IP 주소, 요청 URL, 브라우저 정보 등 일반적인 요청 메타데이터를 받습니다. Cloudflare가 호스팅 로그를 처리할 수 있습니다. 이 버전은 광고, 분석 스크립트, 원격 글꼴, 외부 게임 스크립트를 불러오지 않습니다.'],
-    ['공유와 내려받기', '선택적으로 사용하는 공유 URL에는 상황 코드만 포함됩니다. 선택한 내용은 이 브라우저에 남습니다. 이야기 내려받기는 기기에 텍스트 파일을 만듭니다. 링크 복사 버튼을 누를 때만 클립보드 쓰기를 요청합니다.'],
+    ['공유와 내려받기', '공유 URL에는 상황 코드와 새 버전의 경우 규칙 버전 번호가 포함됩니다. 선택한 내용은 이 브라우저에 남습니다. 이야기 내려받기는 기기에 텍스트 파일을 만듭니다. 링크 복사 버튼을 누를 때만 클립보드 쓰기를 요청합니다.'],
     ['문의와 외부 링크', '지원 링크는 GitHub로 연결되며 GitHub의 개인정보 정책이 적용됩니다. 공개 이슈는 다른 사람도 볼 수 있습니다. 질문이나 비공개 연락 방법은 이슈 링크를 통해 git-sanbu에게 문의하되 민감한 내용을 공개하지 마세요.']
    ]},
    terms: { title: '게임 이용약관', sections: [
@@ -115,3 +116,5 @@ export const copy = {
   }
  }
 };
+
+for (const lang of Object.keys(copy)) Object.assign(copy[lang], restartCopy[lang]);

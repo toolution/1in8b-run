@@ -40,7 +40,7 @@ export default {
   if (path === '/robots.txt') return response(preview ? 'User-agent: *\nAllow: /\n' : 'User-agent: *\nAllow: /\nDisallow: /a/\n\nSitemap: https://1in8b.run/sitemap.xml\n', 200, { ...noindex, 'Content-Type': 'text/plain; charset=utf-8' });
   const canonical = path.replace(/index\.html$/, '').replace(/\/$/, '') + '/';
   if (path !== canonical && CURRENT_PAGE.test(canonical)) return response(null, 308, { ...noindex, Location: canonical + url.search });
-  const allowed = CURRENT_PAGE.test(path) || /^\/assets\/[a-zA-Z0-9.-]+\.(?:mjs|css|svg)$/.test(path) || ['/sitemap.xml', '/llms.txt'].includes(path);
+  const allowed = CURRENT_PAGE.test(path) || /^\/assets\/[a-zA-Z0-9.-]+\.(?:mjs|css|svg)$/.test(path) || ['/sitemap.xml', '/llms.txt', '/reference-license.txt'].includes(path);
   if (!allowed) {
    const gone = retired(path);
    const message = gone ? 'This resource has been retired.' : 'This page was not found.';

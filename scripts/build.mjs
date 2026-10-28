@@ -7,7 +7,7 @@ const dist = new URL('dist/', root);
 await rm(dist, { recursive: true, force: true });
 await mkdir(new URL('assets/', dist), { recursive: true });
 const assets = {};
-for (const name of ['events.mjs', 'locales.mjs', 'engine.mjs', 'app.mjs', 'style.css']) {
+for (const name of ['restart-copy.mjs', 'locales.mjs', 'events.mjs', 'restart-data.mjs', 'restart-events.mjs', 'engine.mjs', 'restart-engine.mjs', 'app.mjs', 'style.css']) {
  let body = await readFile(new URL('src/' + name, root), 'utf8');
  for (const [original, hashed] of Object.entries(assets)) body = body.replaceAll('./' + original, './' + hashed);
  const hash = createHash('sha256').update(body).digest('hex').slice(0, 12);
@@ -17,6 +17,7 @@ for (const name of ['events.mjs', 'locales.mjs', 'engine.mjs', 'app.mjs', 'style
  await writeFile(new URL('assets/' + hashed, dist), body);
 }
 await copyFile(new URL('public/assets/mark.svg', root), new URL('assets/mark.svg', dist));
+await copyFile(new URL('THIRD_PARTY_NOTICES.md', root), new URL('reference-license.txt', dist));
 const escape = value => String(value).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const mark = '<svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M9 26V19C9 13 23 16 23 7M9 19V7" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/><circle cx="9" cy="6" r="3" fill="currentColor"/><circle cx="23" cy="6" r="3" fill="currentColor"/><circle cx="9" cy="26" r="3" fill="currentColor"/></svg>';
 function scene() {
@@ -44,11 +45,11 @@ function footer(lang) {
 }
 function landing(lang) {
  const c = copy[lang];
- return `<section class="hero"><div class="hero-copy"><p class="edition"><span></span>${c.edition}</p><h1>${c.heading}</h1><p class="intro">${c.intro}</p><div class="hero-actions"><button class="button primary" data-action="begin">${c.begin}<span aria-hidden="true">↗</span></button><button class="text-button" data-action="restart" hidden>${c.newLife}</button></div><p class="save-note" id="save-note">${c.guideDetails[2]}</p></div><div class="hero-visual" aria-hidden="true">${scene()}<div class="sample-card"><p class="sample-label">18 <span> / ${c.sampleNote}</span></p><h2>${c.sampleTitle}</h2><p>${c.sampleBody}</p><div class="sample-options">${c.sampleChoices.map((s, i) => `<div><span>${String.fromCharCode(65 + i)}</span>${s}</div>`).join('')}</div><p class="sample-end">${c.sample}</p></div></div></section><section class="how-intro"><div><h2>${c.guideTitle}</h2><p>${c.guide}</p></div><ul>${c.guideDetails.map((s, i) => `<li><span aria-hidden="true">${['⌁', '◷', '◇'][i]}</span>${s}</li>`).join('')}</ul></section><p class="fiction-note">${c.fiction}</p>`;
+ return `<section class="hero"><div class="hero-copy"><p class="edition"><span></span>${c.edition}</p><h1>${c.heading}</h1><p class="intro">${c.intro}</p><div class="hero-actions"><button class="button primary" data-action="begin">${c.begin}<span aria-hidden="true">↗</span></button><button class="text-button" data-action="restart" hidden>${c.newLife}</button></div><p class="save-note" id="save-note">${c.guideDetails[2]}</p><button class="collection-link" data-action="collection">${c.collection}</button></div><div class="hero-visual" aria-hidden="true">${scene()}<div class="sample-card"><p class="sample-label">18 <span> / ${c.sampleNote}</span></p><h2>${c.sampleTitle}</h2><p>${c.sampleBody}</p><div class="sample-options">${c.sampleChoices.map((s, i) => `<div><span>${String.fromCharCode(65 + i)}</span>${s}</div>`).join('')}</div><p class="sample-end">${c.sample}</p></div></div></section><section class="how-intro"><div><h2>${c.guideTitle}</h2><p>${c.guide}</p></div><ul>${c.guideDetails.map((s, i) => `<li><span aria-hidden="true">${['⌁', '◷', '◇'][i]}</span>${s}</li>`).join('')}</ul></section><p class="fiction-note">${c.fiction}</p>`;
 }
 function pageContent(lang, page) {
  const c = copy[lang], p = c.pages[page];
- return `<article class="document"><a class="back-link" href="/${lang}/">‹ ${c.back}</a><h1>${p.title}</h1><p class="updated">${c.updated}</p>${p.sections.map(([title, body]) => `<section><h2>${title}</h2><p>${escape(body)}</p></section>`).join('')}<a class="support-link" href="https://github.com/git-sanbu/1in8b-run/issues" rel="noopener noreferrer" target="_blank">${c.contact} ↗</a></article>`;
+ return `<article class="document"><a class="back-link" href="/${lang}/">‹ ${c.back}</a><h1>${p.title}</h1><p class="updated">${c.updated}</p>${p.sections.map(([title, body]) => `<section><h2>${title}</h2><p>${escape(body)}</p></section>`).join('')}${page === 'about' ? `<section><h2>${c.referencesTitle}</h2><p>${c.referencesBody}</p><p><a href="https://github.com/VickScarlet/remake" target="_blank" rel="noopener noreferrer">${c.referenceLink}</a> · <a href="/reference-license.txt">${c.noticeLink}</a></p></section>` : ''}<a class="support-link" href="https://github.com/git-sanbu/1in8b-run/issues" rel="noopener noreferrer" target="_blank">${c.contact} ↗</a></article>`;
 }
 const urls = [];
 for (const lang of Object.keys(languages)) {
@@ -65,5 +66,5 @@ for (const lang of Object.keys(languages)) {
  }
 }
 await writeFile(new URL('sitemap.xml', dist), `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map(url => `<url><loc>${url}</loc></url>`).join('')}</urlset>\n`);
-await writeFile(new URL('llms.txt', dist), '# 1 in 8 Billion\n\nAn independently operated, fictional life choices game maintained by git-sanbu at https://1in8b.run. Twelve chapters from age 18 to 78; scores are game mechanics, not demographic statistics.\n\n- [Game](https://1in8b.run/en/)\n- [About and operator](https://1in8b.run/en/about/)\n- [How to play](https://1in8b.run/en/help/)\n- [Privacy](https://1in8b.run/en/privacy/)\n- [Terms](https://1in8b.run/en/terms/)\n');
+await writeFile(new URL('llms.txt', dist), '# 1 in 8 Billion\n\nAn independently operated, fictional life choices game maintained by git-sanbu at https://1in8b.run. Draft three talents, allocate twenty points, and make twelve choices from age 18 to 78, with forty-eight intervening annual events. Browser-local achievements and one optional carried talent support replay. Scores are fictional game mechanics, not demographic statistics.\n\n- [Game](https://1in8b.run/en/)\n- [About and operator](https://1in8b.run/en/about/)\n- [How to play](https://1in8b.run/en/help/)\n- [Privacy](https://1in8b.run/en/privacy/)\n- [Terms](https://1in8b.run/en/terms/)\n- [Reference notice](https://1in8b.run/reference-license.txt)\n');
 console.log(`Built ${urls.length} original HTML pages and ${Object.keys(assets).length + 1} assets. No legacy files included.`);
