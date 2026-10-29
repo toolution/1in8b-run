@@ -1,172 +1,241 @@
-import { copy } from './locales.mjs';
+import { copy } from './journey-copy.mjs';
 import { CHAPTERS, SAVE_KEY, validSeed, newLife } from './engine.mjs';
-import { talents, yearlyEvents, achievements } from './restart-data.mjs';
-import { PROFILE_KEY, POINTS, draftTalents, backgroundFor, validAllocation, compatible, newRun, deriveRun, chooseRun, restoreRun, emptyProfile, restoreProfile, recordRun, optionAvailable, startingStatsFor, eventCount } from './restart-engine.mjs';
+import { talents, achievements } from './restart-data.mjs';
+import { newRun as newOldRun } from './restart-engine.mjs';
+import { aspirations, endings } from './journey-data.mjs';
+import { PROFILE_KEY, POINTS, draftTalents, backgroundFor, validAllocation, compatible, newRun, deriveRun, chooseRun, restoreRun, emptyProfile, restoreProfile, recordRun, optionAvailable, startingStatsFor, eventCount, dailySeed, dailyDate, recommendedBuild, getAspirationProgress } from './journey-engine.mjs';
+
 const lang = document.body.dataset.lang, c = copy[lang];
 const main = document.getElementById('main'), announce = document.getElementById('announcer');
 const originalLanding = main.innerHTML;
-const esc = value => String(value).replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
-const text = value => value[lang];
+const VIEW_KEY = '1in8b-reading-position-v1';
+const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+const text = value => value?.[lang] || value?.en || '';
 const trait = id => talents.find(t => t.id === id);
-let life = null, profile = emptyProfile(), storageOK = true, profileOK = true, resolution = false, draft = null;
-const incomingURL = new URL(location.href), code = incomingURL.searchParams.get('seed');
-let incomingSeed = validSeed(code) ? code : null;
-const incomingLegacy = incomingSeed && incomingURL.searchParams.get('rules') !== '2';
+let life = null, profile = emptyProfile(), storageOK = true, profileOK = true;
+let resolution = false, savedResolution = false, draft = null, summaryRun = null, pendingStart = null;
+const incomingURL = new URL(location.href);
+let incomingSeed = validSeed(incomingURL.searchParams.get('seed')) ? incomingURL.searchParams.get('seed') : null;
+const incomingRules = ['2','3'].includes(incomingURL.searchParams.get('rules')) ? Number(incomingURL.searchParams.get('rules')) : 1;
+const incomingMode = incomingRules===3 && incomingURL.searchParams.get('mode')==='daily' && dailyDate(incomingSeed) ? 'daily' : 'classic';
 try { const raw = localStorage.getItem(SAVE_KEY); if (raw) life = restoreRun(JSON.parse(raw)); } catch { storageOK = false; }
 try { const raw = localStorage.getItem(PROFILE_KEY); if (raw) profile = restoreProfile(JSON.parse(raw)); } catch { profileOK = false; }
+try { const raw = JSON.parse(localStorage.getItem(VIEW_KEY)); savedResolution = !!(life && raw?.seed === life.seed && raw?.v === life.v && raw?.count === life.choices.length && raw.resolution); } catch { /* Reading position is optional. */ }
 function persist() {
- try { localStorage.setItem(SAVE_KEY, JSON.stringify(life)); storageOK = true; } catch { storageOK = false; }
+ try {
+  localStorage.setItem(SAVE_KEY,JSON.stringify(life));
+  localStorage.setItem(VIEW_KEY,JSON.stringify({seed:life?.seed,v:life?.v,count:life?.choices.length,resolution}));
+  storageOK = true; savedResolution = resolution;
+ } catch { storageOK = false; }
 }
-function persistProfile() {
- try { localStorage.setItem(PROFILE_KEY, JSON.stringify(profile)); profileOK = true; } catch { profileOK = false; }
+function persistProfile(merge=true) {
+ try {
+  if(merge){
+   const current=restoreProfile(JSON.parse(localStorage.getItem(PROFILE_KEY)||'null'));
+   const combined={...profile};
+   for(const key of ['runs','achievements','seen','talents','endings','goals'])combined[key]=[...new Set([...current[key],...profile[key]])];
+   combined.archive=[...new Map([...current.archive,...profile.archive].map(item=>[item.id,item])).values()].slice(-20);
+   profile=restoreProfile(combined);
+  }
+  localStorage.setItem(PROFILE_KEY,JSON.stringify(profile));profileOK=true;
+ } catch {profileOK=false;}
 }
-function randomSeed() { return [...crypto.getRandomValues(new Uint32Array(2))].map(n => n.toString(36)).join(''); }
-function say(message) { announce.textContent = message; }
-function focusMain() { main.focus({ preventScroll:true }); window.scrollTo({ top:0, behavior:'instant' }); }
-function effects(delta) { return `<span class="effects">${delta.map((n,i) => n ? `<span class="effect ${n > 0 ? 'positive' : 'negative'}">${c.stats[i]} ${n > 0 ? '+' : '−'}${Math.abs(n)}</span>` : '').join('')}</span>`; }
-function stats(values) { return `<section class="stats-grid" aria-label="${c.impacts}">${values.map((n,i) => `<div class="stat"><div><span title="${c.statNotes[i]}">${c.stats[i]}</span><strong>${n}<small>/100</small></strong></div><meter min="0" max="100" value="${n}" aria-label="${c.stats[i]}">${n}</meter></div>`).join('')}</section>`; }
-function saveNote() { return `<p class="save-status ${storageOK ? '' : 'storage-warning'}" role="status">${storageOK ? c.saved : c.saveFailed}</p>${profileOK ? '' : `<p class="save-status storage-warning">${c.profileFailed}</p>`}`; }
-function pills(ids) { return `<div class="talent-pills">${ids.map(id => `<span class="talent-pill grade-${trait(id).grade}">${esc(text(trait(id).name))}</span>`).join('')}</div>`; }
-function canResumeIncoming() { return !incomingSeed || life?.seed === incomingSeed && (incomingLegacy ? life.v === 1 : life.v === 2); }
+function randomSeed() { return [...crypto.getRandomValues(new Uint32Array(2))].map(n=>n.toString(36)).join(''); }
+function say(message) { announce.textContent=message; }
+function focusMain() { main.focus({preventScroll:true}); window.scrollTo({top:0,behavior:'instant'}); }
+function effects(delta) { return `<span class="effects">${delta.map((n,i)=>n ? `<span class="effect ${n>0?'positive':'negative'}">${c.stats[i]} ${n>0?'+':'−'}${Math.abs(n)}</span>`:'').join('')}</span>`; }
+function stats(values) { return `<section class="stats-grid" aria-label="${c.impacts}">${values.map((n,i)=>`<div class="stat"><div><span title="${c.statNotes[i]}">${c.stats[i]}</span><strong>${n}<small>/100</small></strong></div><meter min="0" max="100" value="${n}" aria-label="${c.stats[i]}">${n}</meter></div>`).join('')}</section>`; }
+function saveNote() { return `<p class="save-status ${storageOK?'':'storage-warning'}" role="status">${storageOK?c.saved:c.saveFailed}</p>${profileOK?'':`<p class="storage-warning">${c.profileFailed}</p>`}`; }
+function pills(ids) { return `<div class="talent-pills">${ids.map(id=>`<span class="talent-pill grade-${trait(id).grade}">${esc(text(trait(id).name))}</span>`).join('')}</div>`; }
+function canResumeIncoming() { return !incomingSeed || life?.seed===incomingSeed && life.v===incomingRules && (incomingRules!==3 || life.config.mode===incomingMode); }
+function clearIncoming() {
+ const url=new URL(location.href); for(const key of ['seed','rules','mode']) url.searchParams.delete(key);
+ history.replaceState(null,'',url.pathname+url.search+url.hash); incomingSeed=null;
+ for(const link of document.querySelectorAll('.language-menu a')){const target=new URL(link.href);for(const key of ['seed','rules','mode'])target.searchParams.delete(key);link.href=target.href;}
+}
 function showHome() {
- draft = null; resolution = false; main.innerHTML = originalLanding;
- const button = main.querySelector('[data-action="begin"]');
- if (button && life && canResumeIncoming()) {
-  button.firstChild.textContent = c.resume;
-  main.querySelector('[data-action="restart"]').hidden = false;
-  main.querySelector('#save-note').textContent = storageOK ? c.saved : c.saveFailed;
- } else if (button && !storageOK) main.querySelector('#save-note').textContent = c.saveFailed;
+ draft=null; summaryRun=null; main.innerHTML=originalLanding;
+ const begin=main.querySelector('[data-action="begin"]');
+ if(begin && life && canResumeIncoming()) {
+  begin.firstChild.textContent=c.resume;
+  main.querySelector('#save-note').textContent=`${c.age} ${18+life.choices.length*5} · ${storageOK?c.saved:c.saveFailed}`;
+ }
+ if(incomingSeed && !canResumeIncoming()) main.querySelector('#save-note').textContent=c.sharedOpening;
+ if(!storageOK) main.querySelector('#save-note').textContent=c.saveFailed;
+ const today=main.querySelector('[data-daily-date]');
+ if(today) today.textContent=dailyDate(dailySeed());
+ if(profile.archive.some(item=>item.run.seed===dailySeed()&&item.run.config?.mode==='daily')) main.querySelector('[data-daily-status]').textContent=c.dailyDone;
+ const shelf=main.querySelector('[data-shelf-count]'); if(shelf) shelf.textContent=profile.runs.length ? `${profile.runs.length} ${c.lives}`:c.collection;
 }
-function startSetup(seed = null) {
- draft = { seed:seed || randomSeed(), reroll:0, talents:[], allocation:[5,5,5,5], carried:profile.carry, step:'talents' };
- resolution = false; renderSetup(); focusMain();
+function startSetup(seed=null, rules=3, mode='classic') {
+ summaryRun=null; resolution=false;
+ draft={seed:seed||randomSeed(),reroll:0,talents:[],allocation:[5,5,5,5],carried:mode==='daily'?null:profile.carry,step:rules===2?'talents':'wish',aspiration:aspirations[0].id,mode,rules};
+ renderSetup(); focusMain();
+}
+function requestStart(seed=null,rules=3,mode='classic') {
+ const begin=()=> rules===1 ? beginLegacy(seed) : startSetup(seed,rules,mode);
+ if(!life || deriveRun(life).complete) { begin(); return; }
+ pendingStart=begin; const dialog=document.getElementById('restart-dialog'); dialog.returnValue=''; dialog.showModal();
+}
+function beginLegacy(seed) { archiveCurrent(); life=newLife(seed); resolution=false; persist(); clearIncoming(); renderGame();focusMain(); }
+const restartDialog=document.getElementById('restart-dialog');
+restartDialog.addEventListener('cancel',()=>{pendingStart=null;});
+restartDialog.addEventListener('close',event=>{const begin=pendingStart;pendingStart=null;if(event.target.returnValue==='confirm')begin?.();});
+
+function wishPanel(state, compact=false) {
+ if(!state.aspiration) return '';
+ const goal=state.aspiration, progress=state.aspirationProgress||getAspirationProgress(state,goal.id);
+ return `<section class="wish-panel ${compact?'compact':''}"><div class="wish-panel-heading"><span aria-hidden="true">✧</span><div><p>${c.wishLabel}</p><h2>${esc(text(goal.name))}</h2></div><strong>${progress.items.filter(i=>i.complete).length}/${progress.items.length}</strong></div><p class="wish-description">${esc(text(goal.description))}</p><ul class="goal-checks">${progress.items.map(item=>`<li class="${item.complete?'is-done':''}"><span aria-hidden="true">${item.complete?'✓':'○'}</span>${item.index!==undefined ? `${c.stats[item.index]} <strong>${item.current}/${item.target}</strong>` : `${c.milestones[item.flag]||c.goalStory} <strong>${item.complete?c.goalYes:c.goalNo}</strong>`}</li>`).join('')}</ul>${compact?'':`<p class="setup-note">${c.wishFinishNote}</p>`}</section>`;
 }
 function renderSetup() {
- const offered = draftTalents(draft.seed, draft.reroll, draft.carried), stage = draft.step === 'talents' ? 0 : 1;
- const background = backgroundFor(draft.seed);
- const left = POINTS - draft.allocation.reduce((sum,n) => sum + n,0);
- const content = stage === 0
- ? `<h1>${c.setupTitle}</h1><p class="setup-intro">${c.setupIntro}</p><div class="draft-heading"><h2>${c.talentsLabel}<span>${draft.talents.length} / 3 ${c.selected}</span></h2><button class="button secondary small-button" data-action="redraw" ${draft.reroll === 2 ? 'disabled' : ''}>${c.redraw} <span>(${2-draft.reroll})</span></button></div><p class="setup-note">${c.talentNote}</p><div class="talent-grid">${offered.map(t => {
-   const selected = draft.talents.includes(t.id), conflict = !selected && !compatible([...draft.talents,t.id]);
-   const disabled = !selected && (conflict || draft.talents.length === 3);
-   return `<button class="talent-card grade-${t.grade} ${selected ? 'is-selected' : ''}" data-talent="${t.id}" aria-pressed="${selected}" ${disabled ? 'disabled' : ''}><span class="talent-grade">${c.grades[t.grade]} ${draft.carried === t.id ? ' · '+c.carried : ''}</span><h3>${esc(text(t.name))}</h3><p>${esc(text(t.description))}</p><span class="talent-state">${selected ? '✓ '+c.selected : conflict ? c.conflict : '+'}</span></button>`;
- }).join('')}</div><p class="setup-note">${c.redrawNote}</p><div class="setup-controls"><span role="status">${draft.talents.length === 3 ? c.fullSelection : `${draft.talents.length} / 3 ${c.selected}`}</span><button class="button primary" data-action="allocate" ${draft.talents.length === 3 ? '' : 'disabled'}>${c.nextSetup}<span aria-hidden="true">↗</span></button></div>`
- : `<h1>${c.allocationTitle}</h1><p class="setup-intro">${c.allocationNote}</p>${pills(draft.talents)}<div class="allocation-layout"><section class="allocation-panel"><div class="allocation-heading"><h2>${c.remaining}</h2><strong class="points-left" role="status">${left}</strong></div>${draft.allocation.map((n,i) => `<div class="allocation-row"><label for="priority-${i}">${c.stats[i]}<small>${c.statNotes[i]}</small></label><div class="allocation-input"><button data-adjust="${i}" data-direction="-1" aria-label="${c.stats[i]} −1" ${n === 0 ? 'disabled' : ''}>−</button><input id="priority-${i}" data-allocation="${i}" type="number" inputmode="numeric" min="0" max="10" step="1" value="${n}" aria-label="${c.stats[i]}"><button data-adjust="${i}" data-direction="1" aria-label="${c.stats[i]} +1" ${n === 10 || left === 0 ? 'disabled' : ''}>+</button></div></div>`).join('')}<button class="text-button" data-action="balance">${c.resetAllocation}</button></section><aside class="setting-panel"><span class="setting-icon" aria-hidden="true">⌂</span><p class="setting-label">${c.setting}</p><h2>${esc(text(background.name))}</h2><p>${esc(text(background.description))}</p><p class="setup-note">${c.settingNote}</p><h3>${c.startingScores}</h3>${stats(startingStatsFor(draft.seed,draft))}</aside></div><div class="setup-controls"><button class="text-button" data-action="back-talents">${c.backTalents}</button><button class="button primary" data-action="start-run" ${validAllocation(draft.allocation) ? '' : 'disabled'}>${c.startRun}<span aria-hidden="true">↗</span></button></div>`;
- main.innerHTML = `<section class="setup-shell"><button class="back-link text-button" data-action="home">‹ ${c.setupBack}</button><ol class="setup-steps">${c.setupSteps.map((name,i) => `<li ${i === stage ? 'aria-current="step"' : ''}><span>${i+1}</span>${name}</li>`).join('')}</ol>${content}<p class="fiction-note">${c.fiction}</p></section>`;
+ const stage={wish:0,talents:1,allocation:2}[draft.step];
+ let content='';
+ if(stage===0) {
+  content=`<h1>${c.wishTitle}</h1><p class="setup-intro">${c.wishIntro}</p><div class="wish-grid">${aspirations.map((goal,i)=>`<button class="wish-card ${draft.aspiration===goal.id?'is-selected':''}" data-wish="${goal.id}" aria-pressed="${draft.aspiration===goal.id}"><span class="wish-icon" aria-hidden="true">${['✎','⌂','↝','◇','☷','↻'][i]}</span><h2>${esc(text(goal.name))}</h2><p>${esc(text(goal.description))}</p><span class="wish-card-check" aria-hidden="true">${draft.aspiration===goal.id?'✓':'+'}</span></button>`).join('')}</div><div class="setup-controls"><button class="button primary" data-action="quick-start">${c.quickStart}</button><button class="text-button" data-action="tailor">${c.tailor}</button></div>`;
+ } else if(stage===1) {
+  const offered=draftTalents(draft.seed,draft.reroll,draft.carried);
+  content=`<h1>${c.setupTitle}</h1><p class="setup-intro">${c.setupIntro}</p><div class="draft-heading"><h2>${c.talentsLabel}<span>${draft.talents.length} / 3 ${c.selected}</span></h2>${draft.mode==='daily'?'':`<button class="button secondary small-button" data-action="redraw" ${draft.reroll===2?'disabled':''}>${c.redraw} (${2-draft.reroll})</button>`}</div><p class="setup-note">${draft.mode==='daily'?c.dailyDraft:c.talentNote}</p><div class="talent-grid">${offered.map(t=>{
+   const selected=draft.talents.includes(t.id),conflict=!selected&&!compatible([...draft.talents,t.id]);
+   return `<button class="talent-card grade-${t.grade} ${selected?'is-selected':''}" data-talent="${t.id}" aria-pressed="${selected}" ${!selected&&(conflict||draft.talents.length===3)?'disabled':''}><span class="talent-grade">${c.grades[t.grade]} ${draft.carried===t.id?' · '+c.carried:''}</span><h3>${esc(text(t.name))}</h3><p>${esc(text(t.description))}</p><span class="talent-state">${selected?'✓ '+c.selected:conflict?c.conflict:'+'}</span></button>`;
+  }).join('')}</div><div class="setup-controls"><button class="text-button" data-action="back-wish">${draft.rules===2?c.home:c.backWish}</button><button class="button primary" data-action="allocate" ${draft.talents.length===3?'':'disabled'}>${c.nextSetup}</button></div>`;
+ } else {
+  const left=POINTS-draft.allocation.reduce((sum,n)=>sum+n,0), background=backgroundFor(draft.seed);
+  content=`<h1>${c.allocationTitle}</h1><p class="setup-intro">${c.allocationNote}</p>${pills(draft.talents)}<div class="allocation-layout"><section class="allocation-panel"><div class="allocation-heading"><h2>${c.remaining}</h2><strong class="points-left" role="status">${left}</strong></div>${draft.allocation.map((n,i)=>`<div class="allocation-row"><label for="priority-${i}">${c.stats[i]}<small>${c.statNotes[i]}</small></label><div class="allocation-input"><button data-adjust="${i}" data-direction="-1" aria-label="${c.stats[i]} −1" ${n===0?'disabled':''}>−</button><input id="priority-${i}" data-allocation="${i}" type="number" inputmode="numeric" min="0" max="10" step="1" value="${n}"><button data-adjust="${i}" data-direction="1" aria-label="${c.stats[i]} +1" ${n===10||left===0?'disabled':''}>+</button></div></div>`).join('')}<button class="text-button" data-action="balance">${c.resetAllocation}</button></section><aside class="setting-panel"><span class="setting-icon" aria-hidden="true">⌂</span><p class="setting-label">${c.setting}</p><h2>${esc(text(background.name))}</h2><p>${esc(text(background.description))}</p><h3>${c.startingScores}</h3>${stats(startingStatsFor(draft.seed,draft))}</aside></div><div class="setup-controls"><button class="text-button" data-action="back-talents">${c.backTalents}</button><button class="button primary" data-action="start-run" ${validAllocation(draft.allocation)?'':'disabled'}>${c.startRun}</button></div>`;
+ }
+ main.innerHTML=`<section class="setup-shell"><div class="screen-nav"><button class="text-button" data-action="home">‹ ${c.home}</button><span>${draft.mode==='daily'?c.dailyMode+' · '+dailyDate(draft.seed):c.classicMode}</span></div><ol class="setup-steps">${c.setupSteps.map((name,i)=>`<li ${i===stage?'aria-current="step"':''}><span>${i+1}</span>${name}</li>`).join('')}</ol>${content}<p class="fiction-note">${c.fiction}</p></section>`;
 }
-function years(entries, expanded = false) {
- if (!entries?.length) return '';
- const list = `<ol class="year-list">${entries.map(y => `<li><span class="year-age">${y.age}</span><div><p>${esc(text(y.event.text))}</p>${effects(y.delta)}${y.triggered.length ? `<p class="talent-activation">${c.talentTriggered}: ${y.triggered.map(id => esc(text(trait(id).name))).join(', ')}</p>` : ''}</div></li>`).join('')}</ol>`;
- return expanded ? `<section class="year-section"><h2>${c.yearsTitle}</h2><p class="setup-note">${c.yearNote}</p>${list}</section>` : `<details class="year-details"><summary>${c.expandedYears} (${entries.length})</summary>${list}</details>`;
+function archiveCurrent(){ if(life?.v>=2 && deriveRun(life).complete){profile=recordRun(profile,life);persistProfile();} }
+function startDraft(quick=false) {
+ archiveCurrent();
+ const config=quick?recommendedBuild(draft.seed,{carried:draft.carried,aspiration:draft.aspiration,mode:draft.mode}):draft;
+ life=draft.rules===2?newOldRun(draft.seed,config):newRun(draft.seed,config);
+ draft=null; summaryRun=null; resolution=false;persist();clearIncoming();renderGame();focusMain();
 }
-function trail(history) {
- return `<aside class="journey"><h2>${c.journey}</h2>${history.length ? `<ol>${history.map(h => `<li><span class="trail-age">${h.age}</span><details><summary>${esc(text(h.event.title))}</summary><p>${esc(text(h.selected.text))}</p></details></li>`).join('')}</ol>` : `<p class="journey-empty">${c.emptyJourney}</p>`}<div class="trail-next"><span>${18+history.length*5}</span><i aria-hidden="true"></i></div></aside>`;
+function years(entries,expanded=false) {
+ if(!entries?.length)return '';
+ const list=`<ol class="year-list">${entries.map(y=>`<li><span class="year-age">${y.age}</span><div><p>${esc(text(y.event.text))}</p>${effects(y.delta)}${y.triggered.length?`<p class="talent-activation">${c.talentTriggered}: ${y.triggered.map(id=>esc(text(trait(id).name))).join(', ')}</p>`:''}</div></li>`).join('')}</ol>`;
+ return expanded?`<section class="year-section"><h2>${c.yearsTitle}</h2>${list}</section>`:`<details class="year-details"><summary>${c.expandedYears} (${entries.length})</summary>${list}</details>`;
 }
-function requirements(option) {
- return option.min ? `${c.requirements}: ${option.min.map((n,i) => n ? `${c.stats[i]} ≥ ${n}` : '').filter(Boolean).join(', ')}` : c.requirementNote;
+function trail(state) {
+ return `<aside class="journey">${wishPanel(state,true)}<h2>${c.storySoFar}</h2>${state.history.length?`<ol>${state.history.map(h=>`<li><span class="trail-age">${h.age}</span><details><summary>${esc(text(h.event.title))}</summary><p>${esc(text(h.selected.text))}</p></details></li>`).join('')}</ol>`:`<p class="journey-empty">${c.emptyJourney}</p>`}</aside>`;
 }
+function requirements(option) { return option.min?`${c.requirements}: ${option.min.map((n,i)=>n?`${c.stats[i]} ≥ ${n}`:'').filter(Boolean).join(', ')}`:c.requirementNote; }
 function renderGame() {
- const state = deriveRun(life);
- if (state.complete && !resolution) { renderSummary(state); return; }
- const count = life.choices.length, chapter = resolution ? count : count+1, age = resolution ? state.age-5 : state.age, last = state.history.at(-1);
- const content = resolution
- ? `<section class="decision-result"><span class="result-symbol" aria-hidden="true">⌁</span><h1>${c.chosen}</h1><h2>${esc(text(last.selected.text))}</h2><p>${state.legacy ? c.legacyNote : c.choiceNote}</p>${effects(last.delta)}${years(last.years,true)}<button class="button primary" data-action="next">${state.complete ? c.finish : c.next}<span aria-hidden="true">↗</span></button></section>`
- : `<section class="chapter-story"><h1>${esc(text(state.event.title))}</h1><p class="story-body">${esc(text(state.event.body))}</p><h2 class="choice-question">${c.choose}</h2><div class="choices">${state.event.options.map((option,i) => {
-  const available = state.legacy || optionAvailable(option,state);
-  return `<button class="choice" data-choice="${i}" ${available ? '' : 'disabled'}><span class="choice-letter" aria-hidden="true">${String.fromCharCode(65+i)}</span><span class="choice-content"><span class="choice-text">${esc(text(option.text))}</span><span class="sr-only">${c.impacts}:</span>${effects(option.delta)}${available ? '' : `<span class="requirement">${requirements(option)}</span>`}</span><span class="choice-arrow" aria-hidden="true">${available ? '↗' : '◇'}</span></button>`;
- }).join('')}</div></section>`;
- main.innerHTML = `<div class="play-shell"><div class="play-topline"><span>${c.chapter} ${chapter} / ${CHAPTERS}</span><span>${c.age} ${age}</span><button class="text-button" data-action="restart">${c.newLife}</button></div><progress class="chapter-progress" max="${CHAPTERS}" value="${count}" aria-label="${c.chapter}">${count}/${CHAPTERS}</progress>${stats(state.stats)}${state.legacy ? `<p class="legacy-note">${c.legacyNote}</p>` : `<div class="run-build"><span>${c.currentTalents}</span>${pills(state.talents)}</div>`}<div class="game-layout">${content}${trail(state.history)}</div><div class="play-bottom">${saveNote()}<p>${c.fiction}</p></div></div>`;
+ summaryRun=null;
+ const state=deriveRun(life);
+ if(state.complete&&!resolution){renderSummary(state);return;}
+ const count=life.choices.length,last=state.history.at(-1),age=resolution?state.age-5:state.age;
+ const content=resolution?
+  `<section class="decision-result"><p class="story-kicker">${c.outcomeLabel}</p><h1>${esc(text(last.selected.text))}</h1><p class="outcome-prose">${esc(text(last.selected.outcome))||c.choiceNote}</p>${effects(last.delta)}${years(last.years,true)}<div class="next-chapter"><button class="button primary" data-action="next">${state.complete?c.finish:c.next}<span aria-hidden="true">→</span></button><p>${state.complete?`${c.age} 78`:`${c.age} ${state.age}`}</p></div></section>`:
+  `<section class="chapter-story">${state.event.requires?.length?`<p class="callback-note">${c.callback}</p>`:''}<h1>${esc(text(state.event.title))}</h1><p class="story-body">${esc(text(state.event.body))}</p><h2 class="choice-question">${c.choose}</h2><div class="choices">${state.event.options.map((option,i)=>{const available=state.legacy||optionAvailable(option,state);return `<button class="choice" data-choice="${i}" ${available?'':'disabled'}><span class="choice-letter" aria-hidden="true">${String.fromCharCode(65+i)}</span><span class="choice-content"><span class="choice-text">${esc(text(option.text))}</span><span class="sr-only">${c.impacts}:</span>${effects(option.delta)}${available?'':`<span class="requirement">${requirements(option)}</span>`}</span><span class="choice-arrow" aria-hidden="true">${available?'↗':'◇'}</span></button>`;}).join('')}</div></section>`;
+ main.innerHTML=`<div class="play-shell"><div class="screen-nav"><button class="text-button" data-action="home">‹ ${c.leave}</button><button class="text-button" data-action="collection">${c.collection}</button></div><div class="play-topline"><span>${c.chapterWord} ${resolution?count:count+1} / ${CHAPTERS}</span><span class="age-token">${c.age} <strong>${age}</strong></span>${life.config?.mode==='daily'?`<span>${c.dailyMode}</span>`:''}</div><progress class="chapter-progress" max="${CHAPTERS}" value="${count}" aria-label="${c.chapter}">${count}/${CHAPTERS}</progress>${stats(state.stats)}${life.v!==3?`<p class="legacy-note">${c.oldRules}</p>`:''}<details class="build-details"><summary>${c.currentTalents}</summary>${pills(state.talents)}</details><div class="game-layout">${content}${trail(state)}</div><div class="play-bottom">${saveNote()}<p>${c.fiction}</p></div></div>`;
 }
-function achievementList(ids, all = false) {
- return `<div class="achievement-grid">${achievements.filter(a => all || ids.includes(a.id)).map(a => `<div class="achievement ${ids.includes(a.id) ? 'is-earned' : ''}"><span class="achievement-mark" aria-hidden="true">${ids.includes(a.id) ? '✦' : '◇'}</span><div><h3>${esc(text(a.name))}</h3><p>${esc(text(a.description))}</p><span class="sr-only">${ids.includes(a.id) ? c.unlocked : c.locked}</span></div></div>`).join('')}</div>`;
+function achievementList(ids,all=false) {
+ return `<div class="achievement-grid">${achievements.filter(a=>all||ids.includes(a.id)).map(a=>`<div class="achievement ${ids.includes(a.id)?'is-earned':''}"><span class="achievement-mark" aria-hidden="true">${ids.includes(a.id)?'✦':'◇'}</span><div><h3>${esc(text(a.name))}</h3><p>${esc(text(a.description))}</p><span class="sr-only">${ids.includes(a.id)?c.unlocked:c.locked}</span></div></div>`).join('')}</div>`;
 }
 function carryButtons(ids) {
- return `<section class="carry-section"><h2>${c.carryTitle}</h2><p>${c.carryNote}</p><div class="carry-options">${ids.map(id => `<button class="carry-option" data-carry="${id}" aria-pressed="${profile.carry === id}">${esc(text(trait(id).name))}<span>${profile.carry === id ? '✓ '+c.carried : c.carry}</span></button>`).join('')}</div><button class="text-button" data-action="clear-carry">${c.noCarry}</button></section>`;
+ return `<section class="carry-section"><h2>${c.carryTitle}</h2><p>${c.carryNote}</p><div class="carry-options">${ids.map(id=>`<button class="carry-option" data-carry="${id}" aria-pressed="${profile.carry===id}">${esc(text(trait(id).name))}<span>${profile.carry===id?'✓ '+c.carried:c.carry}</span></button>`).join('')}</div><button class="text-button" data-action="clear-carry">${c.noCarry}</button></section>`;
 }
-function renderSummary(state) {
- if (!state.legacy) { profile = recordRun(profile,life); persistProfile(); }
- const highest = state.stats.indexOf(Math.max(...state.stats));
- main.innerHTML = `<section class="summary-shell"><p class="edition"><span></span>${c.age} 78${state.legacy ? ' · '+c.legacy : ''}</p><h1>${c.summaryTitle}</h1><p class="summary-intro">${state.legacy ? c.legacyNote : c.summaryIntro}</p><div class="ending"><span aria-hidden="true">⌁</span><h2>${c.endings[highest]}</h2><p>${c.endingNote}</p></div>${stats(state.stats)}${state.legacy ? '' : `<p class="build-label">${c.newBuild} · ${esc(text(state.background.name))}</p>${pills(state.talents)}<section class="earned-section"><h2>${c.earned} (${state.achieved.length})</h2>${achievementList(state.achieved)}</section>`}<div class="summary-actions"><button class="button primary" data-action="export">${c.export}<span aria-hidden="true">↓</span></button><button class="button secondary" data-action="share">${c.share}</button><button class="text-button" data-action="restart">${c.newLife}</button></div><p class="share-note">${state.legacy ? c.sharingNote : c.shareNoteNew}</p><div id="share-status" role="status"></div>${state.legacy ? '' : carryButtons(state.talents)}<button class="collection-link" data-action="collection">${c.collection} (${profile.runs.length})</button><h2 class="journal-title">${state.legacy ? c.legacy : c.journal}</h2><ol class="journal">${state.history.map(h => `<li><span class="journal-age">${h.age}</span><div><h3>${esc(text(h.event.title))}</h3><p>${esc(text(h.selected.text))}</p>${effects(h.delta)}${years(h.years)}</div></li>`).join('')}</ol>${saveNote()}<p class="fiction-note">${c.fiction}</p></section>`;
+function renderSummary(state,run=life,archived=false) {
+ summaryRun=run;
+ if(!archived&&run.v!==1){profile=recordRun(profile,run);persistProfile();}
+ const ending=state.ending;
+ const highest=state.stats.indexOf(Math.max(...state.stats));
+ main.innerHTML=`<section class="summary-shell"><div class="screen-nav"><button class="text-button" data-action="home">‹ ${c.home}</button><button class="text-button" data-action="collection">${c.collection}</button></div>${archived?`<p class="archive-notice">${c.archiveNote}</p>`:''}<p class="story-kicker">${c.age} 78 · ${run.config?.mode==='daily'?c.dailyMode:c.finished}</p><h1>${c.summaryTitle}</h1><article class="life-postcard"><div class="postcard-stamp" aria-hidden="true">78</div><span class="postcard-flower" aria-hidden="true">✳</span><h2>${ending?esc(text(ending.name)):c.endings[highest]}</h2><p>${ending?esc(text(ending.description)):c.endingNote}</p><div class="postcard-signature">1 in 8 Billion <span>${esc(text(state.background?.name))}</span></div></article>${stats(state.stats)}${run.v===3?`${wishPanel(state)}<p class="wish-result ${state.aspirationProgress.complete?'is-done':''}">${state.aspirationProgress.complete?'✓ '+c.wishReached:c.wishOpen}</p>`:''}<div class="summary-actions"><button class="button primary" data-action="postcard">${c.postcard}</button><button class="button secondary" data-action="replay">${c.replay}</button><button class="text-button" data-action="share">${c.share}</button><button class="text-button" data-action="export">${c.export}</button></div><p class="share-note">${c.shareNoteNew}</p><div id="share-status" role="status"></div>${state.history.some(h=>h.selected.outcome)?`<section class="highlights"><h2>${c.highlights}</h2>${[state.history[0],...state.history.filter(h=>h.event.requires?.length).slice(-2)].map(h=>`<p><span>${c.age} ${h.age}</span>${esc(text(h.selected.outcome))}</p>`).join('')}</section>`:''}${run.v!==1?`<details class="keepsakes"><summary>${c.earned} (${state.achieved.length})</summary>${achievementList(state.achieved)}</details>${carryButtons(state.talents)}`:''}<div class="shelf-invitation"><button class="button primary" data-action="restart">${c.newLife}</button><button class="text-button" data-action="collection">${c.collection} (${profile.runs.length})</button></div><details class="full-journal"><summary>${c.journal}</summary><ol class="journal">${state.history.map(h=>`<li><span class="journal-age">${h.age}</span><div><h3>${esc(text(h.event.title))}</h3><p>${esc(text(h.selected.text))}</p>${h.selected.outcome?`<p>${esc(text(h.selected.outcome))}</p>`:''}${effects(h.delta)}${years(h.years)}</div></li>`).join('')}</ol></details>${saveNote()}</section>`;
 }
 function renderCollection() {
- main.innerHTML = `<section class="summary-shell collection-shell"><button class="back-link text-button" data-action="home">‹ ${c.backHome}</button><h1>${c.collectionTitle}</h1><p class="summary-intro">${c.collectionIntro}</p><dl class="collection-stats"><div><dt>${c.lives}</dt><dd>${profile.runs.length}</dd></div><div><dt>${c.eventDiscovery}</dt><dd>${profile.seen.length}<small> / ${eventCount}</small></dd></div><div><dt>${c.talentDiscovery}</dt><dd>${profile.talents.length}<small> / ${talents.length}</small></dd></div></dl>${profile.runs.length ? '' : `<p class="collection-empty">${c.collectionEmpty}</p>`}<h2 class="journal-title">${c.achievementsTitle} (${profile.achievements.length}/${achievements.length})</h2>${achievementList(profile.achievements,true)}<h2 class="journal-title">${c.talentDiscovery}</h2><div class="discovered-talents">${talents.map(t => `<span class="discovered ${profile.talents.includes(t.id) ? 'found' : ''}">${esc(text(t.name))}${profile.talents.includes(t.id) ? ' ✓' : ''}</span>`).join('')}</div>${profileOK ? '' : `<p class="storage-warning">${c.profileFailed}</p>`}</section>`;
+ summaryRun=null;
+ main.innerHTML=`<section class="summary-shell collection-shell"><div class="screen-nav"><button class="text-button" data-action="home">‹ ${c.home}</button>${life?`<button class="text-button" data-action="resume">${c.continueLife}</button>`:''}</div><h1>${c.collectionTitle}</h1><p class="summary-intro">${c.collectionIntro}</p><dl class="collection-stats"><div><dt>${c.lives}</dt><dd>${profile.runs.length}</dd></div><div><dt>${c.endingsFound}</dt><dd>${profile.endings.length}<small> / ${endings.length}</small></dd></div><div><dt>${c.goalsFinished}</dt><dd>${profile.goals.length}<small> / ${aspirations.length}</small></dd></div></dl><section class="archive-section"><h2>${c.archive}</h2>${profile.archive.length?`<div class="life-books">${[...profile.archive].reverse().map((item,i)=>{const ending=endings.find(e=>e.id===item.endingId);return `<button class="life-book tone-${i%3}" data-archive="${esc(item.id)}"><span>${c.age} 78 ${item.run.config?.mode==='daily'?' · '+c.dailyMode:''}</span><strong>${ending?esc(text(ending.name)):c.legacy}</strong><span>${c.openStory} ↗</span></button>`;}).join('')}</div>`:`<p class="archive-empty">${c.archiveEmpty}</p><button class="button primary" data-action="restart">${c.begin}</button>`}</section><h2 class="journal-title">${c.endingAtlas}</h2><div class="ending-grid">${endings.map((ending,i)=>{const found=profile.endings.includes(ending.id);return `<article class="ending-tile ${found?'found':''}"><span class="ending-symbol" aria-hidden="true">${found?'✳':'◇'}</span><h3>${found?esc(text(ending.name)):c.undiscovered}</h3><p>${esc(text(ending.hint))}</p><small>${found?c.unlocked:c.locked}</small></article>`;}).join('')}</div><h2 class="journal-title">${c.wishAtlas}</h2><div class="achievement-grid">${aspirations.map(goal=>`<article class="achievement ${profile.goals.includes(goal.id)?'is-earned':''}"><span class="achievement-mark">${profile.goals.includes(goal.id)?'✓':'○'}</span><div><h3>${esc(text(goal.name))}</h3><p>${esc(text(goal.description))}</p></div></article>`).join('')}</div><details class="keepsakes"><summary>${c.achievementsTitle} (${profile.achievements.length}/${achievements.length})</summary>${achievementList(profile.achievements,true)}<h3>${c.talentDiscovery} (${profile.talents.length}/${talents.length})</h3><div class="discovered-talents">${talents.map(t=>`<span class="discovered ${profile.talents.includes(t.id)?'found':''}">${esc(text(t.name))}${profile.talents.includes(t.id)?' ✓':''}</span>`).join('')}</div><p class="setup-note">${c.eventDiscovery}: ${profile.seen.length}/${eventCount}</p></details><section class="backup-panel"><h2>${c.backupTitle}</h2><p>${c.backupNote}</p><div class="backup-actions"><button class="button secondary" data-action="backup">${c.backup}</button><button class="text-button" data-action="restore">${c.restore}</button><input type="file" id="backup-file" accept="application/json,.json" hidden></div><p id="backup-status" role="status"></p><p class="setup-note">${c.storedOnly}</p>${profileOK?'':`<p class="storage-warning">${c.profileFailed}</p>`}</section></section>`;
  focusMain();
 }
-let pendingSeed = null, pendingLegacy = false;
-function clearIncoming() {
- const url = new URL(location.href); url.searchParams.delete('seed'); url.searchParams.delete('rules');
- history.replaceState(null,'',url.pathname+url.search+url.hash); incomingSeed = null;
-}
-function beginLegacy(seed) { resolution = false; draft = null; life = newLife(seed); persist(); clearIncoming(); renderGame(); focusMain(); }
-function requestRestart(seed = null, legacy = false) {
- if (!life) { legacy ? beginLegacy(seed) : startSetup(seed); return; }
- pendingSeed = seed; pendingLegacy = legacy; document.getElementById('restart-dialog').showModal();
-}
-document.getElementById('restart-dialog').addEventListener('close',event => {
- if (event.target.returnValue === 'confirm') pendingLegacy ? beginLegacy(pendingSeed) : startSetup(pendingSeed);
- pendingSeed = null; pendingLegacy = false;
-});
+function download(blob,name) { const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000); }
 function exportStory() {
- const state = deriveRun(life);
- const lines = ['1 in 8 Billion',c.summaryTitle,'',`${c.scenario}: ${life.seed}`,`${c.age}: ${state.age}`];
- if (!state.legacy) lines.push(text(state.background.name),state.talents.map(id => text(trait(id).name)).join(', '),life.config.allocation.join(' / '),'');
- for (const h of state.history) {
-  lines.push(`${h.age} — ${text(h.event.title)}`,text(h.selected.text));
-  for (const y of h.years || []) lines.push(`${y.age}: ${text(y.event.text)}`);
-  lines.push('');
- }
- lines.push(...state.stats.map((n,i) => `${c.stats[i]}: ${n}/100`),'',c.fiction,'','https://1in8b.run/');
- const url = URL.createObjectURL(new Blob(['\ufeff'+lines.join('\n')],{type:'text/plain;charset=utf-8'}));
- const a = document.createElement('a'); a.href=url; a.download=`1in8b-story-${life.seed}.txt`; a.click(); setTimeout(() => URL.revokeObjectURL(url),1000);
+ const run=summaryRun||life,state=deriveRun(run),lines=['1 in 8 Billion',state.ending?text(state.ending.name):c.summaryTitle,'',`${c.scenario}: ${run.seed}`,`${c.age}: ${state.age}`];
+ if(state.ending)lines.push(text(state.ending.description));
+ if(state.aspiration)lines.push(`${c.wishLabel}: ${text(state.aspiration.name)}`,state.aspirationProgress.complete?c.wishReached:c.wishOpen);
+ if(!state.legacy)lines.push(text(state.background.name),state.talents.map(id=>text(trait(id).name)).join(', '),'');
+ for(const h of state.history){lines.push(`${h.age} — ${text(h.event.title)}`,text(h.selected.text));if(h.selected.outcome)lines.push(text(h.selected.outcome));for(const y of h.years||[])lines.push(`${y.age}: ${text(y.event.text)}`);lines.push('');}
+ lines.push(...state.stats.map((n,i)=>`${c.stats[i]}: ${n}/100`),'',c.fiction,'','https://1in8b.run/');
+ download(new Blob(['\ufeff'+lines.join('\n')],{type:'text/plain;charset=utf-8'}),`1in8b-story-${run.seed}.txt`);
 }
 async function shareScenario() {
- const url = new URL(`/${lang}/`,location.origin); url.searchParams.set('seed',life.seed); if (life.v === 2) url.searchParams.set('rules','2');
- const status = document.getElementById('share-status');
- try { await navigator.clipboard.writeText(url.href); status.textContent=c.shared; }
- catch { status.innerHTML=`<label>${c.shareFallback}<input class="share-input" readonly value="${esc(url.href)}"></label>`; const input=status.querySelector('input');input.focus();input.select(); }
+ const run=summaryRun||life,url=new URL(`/${lang}/`,location.origin);url.searchParams.set('seed',run.seed);if(run.v>=2)url.searchParams.set('rules',run.v);if(run.config?.mode==='daily')url.searchParams.set('mode','daily');
+ const status=document.getElementById('share-status');
+ try {await navigator.clipboard.writeText(url.href);status.textContent=c.shared;}
+ catch {status.innerHTML=`<label>${c.shareFallback}<input class="share-input" readonly value="${esc(url.href)}"></label>`;const input=status.querySelector('input');input.focus();input.select();}
 }
-main.addEventListener('change',event => {
- const i = event.target.dataset.allocation;
- if (i === undefined || !draft) return;
- const value = event.target.valueAsNumber;
- if (Number.isInteger(value) && value >= 0 && value <= 10 && draft.allocation.reduce((s,n) => s+n,0)-draft.allocation[Number(i)]+value <= POINTS) draft.allocation[Number(i)]=value;
- renderSetup(); main.querySelector('#priority-'+i).focus({preventScroll:true});
+async function postcard() {
+ const status=document.getElementById('share-status');
+ try {
+  const run=summaryRun||life,state=deriveRun(run),canvas=document.createElement('canvas');canvas.width=1080;canvas.height=1350;const ctx=canvas.getContext('2d');
+  ctx.fillStyle='#edf2ee';ctx.fillRect(0,0,1080,1350);ctx.fillStyle='#fffdf8';ctx.fillRect(54,54,972,1242);ctx.strokeStyle='#91a897';ctx.lineWidth=2;ctx.strokeRect(76,76,928,1198);
+  function wrap(value,x,y,width,size,lineHeight,family='sans-serif'){ctx.font=`${size}px ${family}`;let line='';const tokens=lang==='zh-hans'?[...value]:value.split(/(\s+)/).filter(Boolean);for(const token of tokens){if(line.trim()&&ctx.measureText(line+token).width>width){ctx.fillText(line.trimEnd(),x,y);line=token.trimStart();y+=lineHeight;}else line+=token;}ctx.fillText(line.trimEnd(),x,y);return y+lineHeight;}
+  ctx.fillStyle='#315846';ctx.font='28px sans-serif';ctx.fillText('1 in 8 Billion',120,155);ctx.font='90px Georgia';ctx.fillText('✳',840,200);ctx.fillStyle='#243f35';
+  let y=wrap(state.ending?text(state.ending.name):c.endings[state.stats.indexOf(Math.max(...state.stats))],120,315,820,65,82,'Georgia, serif');
+  ctx.fillStyle='#4f645b';y=wrap(state.ending?text(state.ending.description):c.endingNote,120,y+42,810,30,48);
+  if(state.aspiration){ctx.fillStyle='#315846';y=wrap(`${c.wishLabel}: ${text(state.aspiration.name)}`,120,y+45,810,28,42);y=wrap(state.aspirationProgress.complete?c.wishReached:c.wishOpen,120,y+5,810,26,38);}
+  const sy=Math.max(y+40,850);state.stats.forEach((n,i)=>{const x=120+(i%2)*430,row=sy+Math.floor(i/2)*110;ctx.fillStyle='#4f645b';ctx.font='25px sans-serif';ctx.fillText(c.stats[i],x,row);ctx.fillStyle='#315846';ctx.font='38px Georgia';ctx.fillText(`${n} / 100`,x,row+48);});
+  ctx.fillStyle='#4f645b';ctx.font='24px sans-serif';ctx.fillText('1in8b.run',120,1200);ctx.font='20px sans-serif';ctx.fillText(run.seed,650,1200);
+  const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));if(!blob)throw new Error('Canvas');download(blob,`1in8b-postcard-${run.seed}.png`);status.textContent=c.postcardSaved;
+ } catch {status.textContent=c.postcardFailed;}
+}
+function exportBackup(){download(new Blob([JSON.stringify({format:'1in8b-backup',version:1,life,profile,reading:savedResolution},null,2)],{type:'application/json'}),'1in8b-backup.json');document.getElementById('backup-status').textContent=c.backupDone;}
+async function importBackup(file){
+ const status=document.getElementById('backup-status');
+ try {
+  if(!file||file.size>2_000_000)throw new Error('Size');
+  const raw=JSON.parse(await file.text());if(raw.format!=='1in8b-backup'||raw.version!==1||!raw.profile||raw.profile.v!==1||!Array.isArray(raw.profile.runs))throw new Error('Format');
+  const nextLife=raw.life===null?null:restoreRun(raw.life);if(raw.life!==null&&!nextLife)throw new Error('Life');
+  const nextProfile=restoreProfile(raw.profile);
+  for(const key of ['runs','achievements','seen','talents','endings','goals','archive'])if(!Array.isArray(raw.profile[key])||raw.profile[key].length!==nextProfile[key].length)throw new Error('Collection');
+  if(raw.profile.carry!==nextProfile.carry)throw new Error('Carry');
+  if(!window.confirm(c.restoreConfirm))return;
+  life=nextLife;profile=nextProfile;resolution=!!raw.reading&&!!life?.choices.length;persist();persistProfile(false);clearIncoming();renderCollection();document.getElementById('backup-status').textContent=storageOK&&profileOK?c.restoreDone:c.saveFailed;
+ }catch{status.textContent=c.restoreInvalid;}
+}
+main.addEventListener('change',event=>{
+ if(event.target.id==='backup-file'){importBackup(event.target.files[0]);return;}
+ const i=event.target.dataset.allocation;if(i===undefined||!draft)return;
+ const value=event.target.valueAsNumber;if(Number.isInteger(value)&&value>=0&&value<=10&&draft.allocation.reduce((s,n)=>s+n,0)-draft.allocation[Number(i)]+value<=POINTS)draft.allocation[Number(i)]=value;
+ renderSetup();main.querySelector('#priority-'+i).focus({preventScroll:true});
 });
-main.addEventListener('click',async event => {
- const target=event.target.closest('button'); if(!target || target.disabled) return;
- if (target.dataset.talent && draft) {
-  const id=target.dataset.talent;
-  if(draft.talents.includes(id)) draft.talents=draft.talents.filter(t=>t!==id);
-  else if(draft.talents.length<3 && compatible([...draft.talents,id])) draft.talents.push(id);
-  renderSetup(); main.querySelector(`[data-talent="${id}"]`).focus({preventScroll:true});say(`${draft.talents.length}/3 ${c.selected}`);return;
- }
- if (target.dataset.adjust !== undefined && draft) {
-  const i=Number(target.dataset.adjust), direction=Number(target.dataset.direction), next=draft.allocation[i]+direction;
-  if(next>=0 && next<=10 && draft.allocation.reduce((s,n)=>s+n,0)+direction<=POINTS) draft.allocation[i]=next;
-  renderSetup();main.querySelector('#priority-'+i).focus({preventScroll:true});return;
- }
- if (target.dataset.choice !== undefined && life && !resolution && !deriveRun(life).complete) {
-  life=chooseRun(life,Number(target.dataset.choice));persist();resolution=true;renderGame();focusMain();say(c.chosen);return;
- }
- if(target.dataset.carry && life?.v===2 && deriveRun(life).complete && life.config.talents.includes(target.dataset.carry)) {
-  profile.carry=profile.carry===target.dataset.carry ? null : target.dataset.carry;persistProfile();renderSummary(deriveRun(life));main.querySelector(`[data-carry="${target.dataset.carry}"]`).focus({preventScroll:true});return;
- }
+main.addEventListener('click',async event=>{
+ const target=event.target.closest('button');if(!target||target.disabled)return;
+ if(target.dataset.wish&&draft){draft.aspiration=target.dataset.wish;renderSetup();main.querySelector(`[data-wish="${draft.aspiration}"]`).focus({preventScroll:true});return;}
+ if(target.dataset.talent&&draft){const id=target.dataset.talent;if(draft.talents.includes(id))draft.talents=draft.talents.filter(t=>t!==id);else if(draft.talents.length<3&&compatible([...draft.talents,id]))draft.talents.push(id);renderSetup();main.querySelector(`[data-talent="${id}"]`).focus({preventScroll:true});say(`${draft.talents.length}/3 ${c.selected}`);return;}
+ if(target.dataset.adjust!==undefined&&draft){const i=Number(target.dataset.adjust),direction=Number(target.dataset.direction),next=draft.allocation[i]+direction;if(next>=0&&next<=10&&draft.allocation.reduce((s,n)=>s+n,0)+direction<=POINTS)draft.allocation[i]=next;renderSetup();main.querySelector('#priority-'+i).focus({preventScroll:true});return;}
+ if(target.dataset.choice!==undefined&&life&&!resolution&&!deriveRun(life).complete){life=chooseRun(life,Number(target.dataset.choice));resolution=true;persist();if(life.choices.length===CHAPTERS)archiveCurrent();renderGame();focusMain();say(c.chosen);return;}
+ if(target.dataset.archive){const item=profile.archive.find(a=>a.id===target.dataset.archive);if(item){renderSummary(deriveRun(item.run),item.run,true);focusMain();}return;}
+ if(target.dataset.carry&&summaryRun?.v>=2&&summaryRun.config.talents.includes(target.dataset.carry)){profile.carry=profile.carry===target.dataset.carry?null:target.dataset.carry;persistProfile();renderSummary(deriveRun(summaryRun),summaryRun,summaryRun!==life);main.querySelector(`[data-carry="${target.dataset.carry}"]`).focus({preventScroll:true});return;}
  const action=target.dataset.action;
- if(action==='begin') {
-  if(life && canResumeIncoming()) {resolution=false;renderGame();focusMain();}
-  else requestRestart(incomingSeed,!!incomingLegacy);
- } else if(action==='restart') requestRestart();
- else if(action==='home') {showHome();focusMain();}
- else if(action==='redraw' && draft && draft.reroll<2) {draft.reroll++;draft.talents=[];renderSetup();say(c.redraw);}
- else if(action==='allocate' && draft?.talents.length===3) {draft.step='allocation';renderSetup();focusMain();}
- else if(action==='back-talents' && draft) {draft.step='talents';renderSetup();focusMain();}
- else if(action==='balance' && draft) {draft.allocation=[5,5,5,5];renderSetup();}
- else if(action==='start-run' && draft && validAllocation(draft.allocation)) {
-  life=newRun(draft.seed,draft);draft=null;persist();clearIncoming();renderGame();focusMain();
- } else if(action==='next') {resolution=false;renderGame();focusMain();}
- else if(action==='collection') renderCollection();
- else if(action==='export') exportStory();
- else if(action==='share') await shareScenario();
- else if(action==='clear-carry') {profile.carry=null;persistProfile();renderSummary(deriveRun(life));}
+ if(action==='begin'||action==='resume'){
+  if(life&&(action==='resume'||canResumeIncoming())){resolution=savedResolution;renderGame();focusMain();}
+  else requestStart(incomingSeed,incomingSeed?incomingRules:3,incomingSeed&&incomingRules===3&&incomingURL.searchParams.get('mode')==='daily'&&dailyDate(incomingSeed)?'daily':'classic');
+ }else if(action==='restart'||action==='customize')requestStart();
+ else if(action==='daily')requestStart(dailySeed(),3,'daily');
+ else if(action==='home'){showHome();focusMain();}
+ else if(action==='quick-start'&&draft)startDraft(true);
+ else if(action==='tailor'&&draft){draft.step='talents';renderSetup();focusMain();}
+ else if(action==='back-wish'&&draft){if(draft.rules===2)showHome();else{draft.step='wish';renderSetup();}focusMain();}
+ else if(action==='redraw'&&draft&&draft.mode!=='daily'&&draft.reroll<2){draft.reroll++;draft.talents=[];renderSetup();say(c.redraw);}
+ else if(action==='allocate'&&draft?.talents.length===3){draft.step='allocation';renderSetup();focusMain();}
+ else if(action==='back-talents'&&draft){draft.step='talents';renderSetup();focusMain();}
+ else if(action==='balance'&&draft){draft.allocation=[5,5,5,5];renderSetup();}
+ else if(action==='start-run'&&draft&&validAllocation(draft.allocation))startDraft();
+ else if(action==='next'){resolution=false;persist();renderGame();focusMain();}
+ else if(action==='collection')renderCollection();
+ else if(action==='export')exportStory();
+ else if(action==='share')await shareScenario();
+ else if(action==='postcard')await postcard();
+ else if(action==='replay'&&summaryRun)requestStart(summaryRun.seed,summaryRun.v,summaryRun.config?.mode||'classic');
+ else if(action==='clear-carry'){profile.carry=null;persistProfile();renderSummary(deriveRun(summaryRun),summaryRun,summaryRun!==life);}
+ else if(action==='backup')exportBackup();
+ else if(action==='restore')main.querySelector('#backup-file').click();
 });
-if(document.body.dataset.page==='game') showHome();
+if(document.body.dataset.page==='game'){
+ archiveCurrent();
+ for(const link of document.querySelectorAll('.language-menu a')) {
+  const url=new URL(link.href);for(const key of ['seed','rules','mode'])if(incomingURL.searchParams.has(key))url.searchParams.set(key,incomingURL.searchParams.get(key));link.href=url.href;
+ }
+ showHome();
+}

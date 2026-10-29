@@ -1,19 +1,31 @@
-# 1 in 8 Billion — talents, choices & chance (v2.0.0)
+# 1 in 8 Billion — Living stories (v3.0.0)
 
-Active source for **https://1in8b.run**, rebuilt October 28, 2026. The user requested retaining the 1 in 8 Billion name while rebuilding the content.
+Active source for **https://1in8b.run**, maintained by git-sanbu. A free, independently authored browser life game in English, Simplified Chinese and Korean.
 
-This release uses an independently written vanilla JavaScript engine, 18 talents, 6 fictional starting settings, 29 major scenarios, 36 annual events, 12 achievements, full English / Simplified Chinese / Korean copy, and original CSS/SVG artwork. No source, scripts, HTML, translations, styles, images, datasets, or terms were copied from the previous hosted release.
+Choose a personal wish, pick or accept a talent build, and live through twelve turning points from 18 to 78. Decisions have explicit consequences and conditional callbacks. The workshop, community table and journey storylines can grow, change direction or be left behind. Four annual moments between decisions add small surprises.
 
-## Run and deploy
+## Play loop
+
+- Six personal wishes with visible final-score and story-milestone conditions.
+- Quick start, or eight-card talent draft and twenty-point allocation.
+- Three recurring storylines, score trade-offs, and twelve named endings.
+- A daily shared starting setting and draft, keyed to the UTC date. It has no ranking or completion deadline. Daily lives disable rerolls and carried talents.
+- A local shelf of the most recent twenty finished lives. Read a story without replacing the current life; replay its beginning with different choices.
+- A downloadable story, PNG life postcard, and JSON progress backup with local restore.
+- An optional carried talent for the next regular draft.
+
+Scores are fictional game mechanics, not demographics or an assessment of a person's worth. The game has no backend database, account, purchase, ad, analytics script or external font.
+
+## Develop and release
 
 ```sh
 npm ci
 npm test
 npm run build
-npm run dev
+PORT=4188 npm run dev
 ```
 
-The local preview is at `http://127.0.0.1:4178`. Deployment uses the existing Cloudflare Worker `one-in-eight-billion-forest` and custom domain `1in8b.run`:
+The default preview port is 4178; this working copy uses 4188. All previews are marked `noindex, nofollow`.
 
 ```sh
 npm run build
@@ -21,37 +33,30 @@ npm run deploy
 node scripts/verify-production.mjs CURRENT_VERSION_ID
 ```
 
-The verification script checks all build files against their live response bytes, retired script URLs, and language routing. It writes a report beside this project at `../production-verification.json`.
+Deployment targets only Cloudflare Worker `one-in-eight-billion-forest` and custom domain `1in8b.run`. Production verification compares every built file with its live response bytes and checks retired scripts and language routing. Do not deploy the retired October 22 project.
 
-## Structure
+## Architecture and compatibility
 
-- `src/events.mjs`: original fictional scenarios and explicit game effects.
-- `src/engine.mjs`: deterministic scenarios, validated saves, and score calculation.
-- `src/locales.mjs`: all interface, informational, privacy, and terms text.
-- `src/restart-engine.mjs`: talent drafts, allocation, conditional years, achievements, collection, and v1 compatibility.
-- `src/restart-data.mjs` and `src/restart-events.mjs`: new talents, settings, annual stories, major decisions, and achievements.
-- `src/restart-copy.mjs`: new-edition interface text in three languages.
-- `src/app.mjs`: setup, local save, choices, journal, export, scenario sharing, and talent carry.
-- `src/style.css` and `public/assets/mark.svg`: original visual assets.
-- `scripts/build.mjs`: creates 15 HTML pages and hashed modules/styles in `dist/`.
-- `worker.mjs`: exact current route allowlist, withdrawal responses, security headers, and language routing.
+- `src/journey-engine.mjs`: version 3 rules, wishes, endings, daily seeds, bounded profile and archive restoration.
+- `src/journey-data.mjs`: independently authored three-language stories, outcomes, wishes and ending conditions.
+- `src/journey-copy.mjs`: current UI, help and privacy copy layered over the earlier dictionaries.
+- `src/app.mjs`: setup, play, reading position, archives, sharing, postcard and backup flows.
+- `src/style.css`: responsive postcard / journal / bookshelf design.
+- `scripts/build.mjs`: deterministic hashed modules and fifteen localized HTML pages.
+- `worker.mjs`: route allowlist, retired-resource responses and security headers.
 
-There are twelve decisions from age 18 to 73; the closing retrospective is at age 78. Scores are fictional, stay within 0–100, and represent neither real demographics nor an evaluation of a person. Draft eight talents and select three compatible ones, with two free redraws. Allocate twenty starting points (0–10 per priority). Each major decision is followed by four conditional annual events, for 48 annual events per life. Completed lives contribute to a local collection, with one optional talent guaranteed in the next draft. Saves contain the scenario code, rules edition, talent build, point allocation, and choice numbers in browser local storage. Share links include the scenario code and rules edition; other players choose their own builds, so later events can differ. Earlier v1 saves keep their original rules. No backend database, accounts, payments, advertisements, analytics, or external fonts are included.
+The original `engine.mjs`, `events.mjs`, `restart-engine.mjs`, `restart-data.mjs` and `restart-events.mjs` remain unchanged. Version 1 and version 2 saves dispatch to their original engines and content; tests include fixed hashes of earlier completed stories. Never change an already released ruleset's data in place: saves replay from the seed, build and choice sequence.
 
-## Deployment controls
+Version 3 saves use the existing localStorage life key; the compatible collection schema adds endings, wishes and twenty archived runs. A separate small record retains the last choice's result-screen position. Collection writes merge completed progress from other tabs. The active in-progress save is one slot per browser; the last write wins across tabs.
 
-All requests reach the Worker first. New pages and hashed assets form a fresh asset manifest. Legacy JavaScript, retired locales, and old game/community/purchase routes return 410; unrelated unknown URLs return 404. Current terms, privacy, and operator information are independently written. Preview hosts receive `X-Robots-Tag: noindex, nofollow`.
+Sharing preserves the scenario, rules version and daily mode across language changes. It excludes the player's build and choices. Backups include current progress and the shelf; restore validates data before asking to replace the current browser's copy.
 
-HTML uses `Cache-Control: no-store, no-transform` to prevent Cloudflare's automatic analytics injection. Keep this header when changing the Worker. CSP allows only the site's own resources. There is no service worker in either the inspected previous project or this release.
+## Reference and ownership
 
-The older October 22/27 source directory is retired and must not be redeployed. Roll back only to a verified version of this new implementation.
+The talent draft, allocation, conditional events and replay collection were informed by the MIT-licensed [VickScarlet/remake](https://github.com/VickScarlet/remake), inspected at `f04888e202e5dfca0df48c51b8a099dc03cf08b4`. The implementation, fiction, translations and visual design here are independently authored. See `THIRD_PARTY_NOTICES.md`, `/reference-license.txt` and the About page. There is no affiliation or endorsement.
 
-## Feedback repository
+The public [feedback repository](https://github.com/git-sanbu/1in8b-run) holds site information and issue templates. This directory is the implementation source.
 
-https://github.com/git-sanbu/1in8b-run is a website introduction and feedback repository. It contains README files and issue templates, not the former game's bundles. Its two current README files were updated to describe this release; the implementation is delivered locally here.
+## Validation
 
-## Design reference and validation
-
-The talent draft, initial allocation, conditional annual events, and replay collection were informed by [VickScarlet/remake](https://github.com/VickScarlet/remake) (formerly lifeRestart), inspected at commit `f04888e202e5dfca0df48c51b8a099dc03cf08b4`. The code, stories, translations, and UI here are independently written. No upstream source or event sheets are bundled. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for the reference MIT notice and [docs/OVERSEAS-DESIGN.md](docs/OVERSEAS-DESIGN.md) for adaptation decisions.
-
-`npm test` covers deterministic drafts, exclusions, allocation, conditional chains, locked options, varied builds, completed-run deduplication, talent carry, localization completeness, exact v1 compatibility, and Worker routing/security behavior. Browser QA covers English, Chinese, Korean, mobile widths, persistence, sharing, and story export.
+Engine tests cover original-rule compatibility, deterministic replay, valid drafts, locked choices, conditional callbacks, goal conjunctions, ending reachability, daily date boundaries, corrupt saves, profile limits and duplicate-free archives. Browser verification must cover all supported languages, mobile widths, a complete life, reload/resume, shared links, shelf isolation, downloads, restore and failure paths. See the release report delivered with this version for measured results and limits. No retention or player-satisfaction claim follows from these checks.
