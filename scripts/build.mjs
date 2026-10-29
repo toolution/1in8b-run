@@ -1,14 +1,24 @@
 import { readFile, writeFile, mkdir, rm, copyFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { languages } from '../src/locales.mjs';
-import { copy } from '../src/journey-copy.mjs';
+import { copy as journeyCopy } from '../src/journey-copy.mjs';
+import { yearlyCopy, yearlyHelp, yearlyPrivacy } from '../src/yearly-copy.mjs';
+
+const copy = Object.fromEntries(Object.entries(journeyCopy).map(([lang, value]) => [lang, {
+ ...value, ...yearlyCopy[lang],
+ pages: {
+  ...value.pages,
+  help: { ...value.pages.help, sections: [...value.pages.help.sections, yearlyHelp[lang]] },
+  privacy: { ...value.pages.privacy, sections: [...value.pages.privacy.sections, yearlyPrivacy[lang]] }
+ }
+}]));
 
 const root = new URL('../', import.meta.url);
 const dist = new URL('dist/', root);
 await rm(dist, { recursive: true, force: true });
 await mkdir(new URL('assets/', dist), { recursive: true });
 const assets = {};
-for (const name of ['restart-copy.mjs', 'locales.mjs', 'events.mjs', 'restart-data.mjs', 'restart-events.mjs', 'engine.mjs', 'restart-engine.mjs', 'journey-data.mjs', 'journey-engine.mjs', 'journey-copy.mjs', 'app.mjs', 'style.css']) {
+for (const name of ['restart-copy.mjs', 'locales.mjs', 'events.mjs', 'restart-data.mjs', 'restart-events.mjs', 'engine.mjs', 'restart-engine.mjs', 'journey-data.mjs', 'journey-engine.mjs', 'journey-copy.mjs', 'yearly-copy.mjs', 'yearly-playback.mjs', 'app.mjs', 'style.css']) {
  let body = await readFile(new URL('src/' + name, root), 'utf8');
  for (const [original, hashed] of Object.entries(assets)) body = body.replaceAll('./' + original, './' + hashed);
  const hash = createHash('sha256').update(body).digest('hex').slice(0, 12);

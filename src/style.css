@@ -28,3 +28,143 @@ body{background:var(--canvas)}
 .journey .goal-checks li{border:0;padding:0;margin:0;min-width:0;max-width:none;display:flex;gap:8px;align-items:baseline;line-height:1.7}
 .journey .goal-checks li:before{content:none}
 .goal-checks li>span{flex-shrink:0}.goal-checks li>strong{min-width:65px}
+
+/* A life is read a year at a time: one page, one date, one next step. */
+.yearly-play .screen-nav{margin-bottom:12px}
+.yearly-play .chapter-progress{margin-bottom:20px}
+.yearly-play .build-details{margin-bottom:12px}
+.yearly-play .game-layout{grid-template-columns:minmax(0,1fr) 265px;gap:32px;border-top:0;padding-top:0;min-height:0}
+.yearly-play .game-layout>*,.year-heading>div,.year-sidebar{min-width:0}
+.year-strip{list-style:none;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));width:min(100%,740px);padding:0;margin:10px 0 24px;isolation:isolate}
+.year-strip li{position:relative;display:flex;flex-direction:column;align-items:center;gap:8px;min-width:0;color:var(--muted);text-align:center}
+.year-strip li:before{content:"";position:absolute;top:19px;left:0;right:0;height:1px;background:#ccd9cb;z-index:-1}
+.year-strip li:first-child:before{left:50%}
+.year-strip li:last-child:before{right:50%}
+.year-strip li>span{display:grid;place-items:center;width:39px;min-height:39px;border:1px solid #cbd8ca;border-radius:50%;background:var(--canvas);font-size:14px;line-height:1;font-variant-numeric:tabular-nums}
+.year-strip li>small{display:block;min-height:16px;max-width:100%;font-size:11px;line-height:1.45;padding-inline:3px;overflow-wrap:anywhere}
+.year-strip li.is-past>span{color:#40623b;background:#e5edde;border-color:#baccad}
+.year-strip li.is-current>span,.year-strip li[aria-current=step]>span{color:#fffefa;background:var(--iris);border-color:var(--iris);box-shadow:0 0 0 4px var(--canvas);font-weight:600}
+.year-strip li.is-current>small,.year-strip li[aria-current=step]>small{color:var(--iris);font-weight:600}
+.year-card{position:relative;padding:29px 31px 27px;background:#fffdf6;border:1px solid #c4d2be;border-top:3px solid #8ca581;border-radius:3px 3px 9px 9px;box-shadow:4px 5px 0 #e1e9dc;overflow-wrap:anywhere}
+.year-card.is-outcome{border-top-color:#42694e}
+.year-card.has-echo{border-top-color:#9a8151}
+.year-card.has-talent{border-top-color:#6e8c56}
+.year-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:23px}
+.year-heading>div:first-child{flex:1}
+.year-heading .story-kicker{margin:0 0 11px;font-size:12px;line-height:1.6;color:#5a7053}
+.year-heading h1{font-size:34px;line-height:1.22;letter-spacing:-.035em;text-wrap:pretty}
+.year-stamp{display:flex;flex-direction:column;align-items:center;justify-content:center;flex:0 0 76px;min-height:102px;border:1px solid #c4cfb9;border-top:5px solid #79916a;border-radius:2px;background:#f0f3e5;color:#4c6845;padding:7px 5px 9px;text-align:center}
+.year-stamp strong{font-family:Georgia,"Times New Roman",serif;font-size:45px;line-height:1.05;font-weight:400;font-variant-numeric:tabular-nums}
+.year-stamp small{font-size:10px;line-height:1.5;min-height:15px}
+.year-prose{font-size:18px;line-height:1.95;margin-top:24px;max-width:60ch;color:var(--ink);text-wrap:pretty}
+.year-change{border-top:1px solid #dbe2d0;padding-top:18px;margin-top:25px}
+.year-change>h2{font-size:12px;font-weight:500;line-height:1.5;color:var(--muted)}
+.year-change>p{font-size:13px;line-height:1.7;color:var(--muted);margin-top:9px}
+.year-change .effects{gap:6px 17px;margin-top:9px}
+.year-change .effect{font-size:13px}
+.year-talents{font-size:12px;line-height:1.8;color:#46643c;background:#eaf0dd;border-left:3px solid #8aa36c;border-radius:0 4px 4px 0;padding:10px 13px;margin-top:17px}
+.year-talents p+p{margin-top:7px}
+.year-talents .talent-pills{margin:8px 0 0}
+.reading-controls{margin-top:24px;padding-top:22px;border-top:1px solid #dbe2d0}
+.next-year{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.next-year .button{min-height:52px;gap:24px;margin:0}
+.next-year>p{font-size:12px;line-height:1.7;color:var(--muted)}
+.auto-controls{display:flex;align-items:center;justify-content:space-between;gap:12px 18px;flex-wrap:wrap;margin-top:15px}
+.auto-controls>button{min-height:44px;border:1px solid #becfb6;border-radius:6px;padding:9px 13px;background:#f3f5ea;color:#47643d;font-size:12px;line-height:1.5;text-decoration:none}
+.auto-controls>button:hover{background:#e9efde;border-color:#809872}
+.auto-controls>button[aria-pressed=true]{background:#e0ead5;border-color:#6b875c;color:#314f28}
+.auto-controls>label{display:flex;align-items:center;gap:9px;font-size:12px;color:var(--muted);min-width:0}
+.auto-controls select{max-width:100%;min-height:44px;padding:8px 28px 8px 10px;border:1px solid #bacbb3;border-radius:5px;background:#fffdf6;color:var(--ink);font-size:14px;cursor:pointer}
+.auto-controls select:focus-visible{outline:3px solid var(--iris);outline-offset:4px}
+.auto-note{font-size:11px;line-height:1.8;color:var(--muted);margin-top:10px;max-width:60ch}
+.year-sidebar .wish-panel{margin:0;box-shadow:none}
+.year-sidebar .reading-reminder{font-size:12px;line-height:1.85;color:var(--muted);padding:15px 2px 0;max-width:44ch}
+.year-sidebar .goal-checks{display:grid;gap:12px}
+.year-sidebar .goal-checks li{min-width:0;line-height:1.7}
+.year-sidebar .goal-checks li>strong{min-width:0;flex-shrink:0}
+.yearly-play .chapter-story{padding:11px 0 4px}
+.yearly-play .chapter-story h1{font-size:40px}
+.yearly-play .chapter-story .story-body{font-size:16px;line-height:1.85}
+.yearly-play .choice-content{min-width:0;overflow-wrap:anywhere}
+.memories{margin-top:32px;padding-top:4px;border-top:1px solid var(--line)}
+.memories>summary{cursor:pointer;padding:17px 4px;font-size:14px;font-weight:500;line-height:1.6;color:var(--iris);min-height:52px}
+.memories>summary::marker{color:#6f8a61;font-size:11px}
+.memory-list{list-style:none;padding:0;margin:0;max-width:780px}
+.memory-list>li{display:grid;grid-template-columns:44px minmax(0,1fr);align-items:baseline;gap:17px;padding:19px 0;border-top:1px solid #e0e7dc}
+.memory-age{font-family:Georgia,serif;font-size:23px;font-variant-numeric:tabular-nums;color:#6b835e;line-height:1.25}
+.memory-list h3{font-size:15px;line-height:1.65;font-weight:500;overflow-wrap:anywhere}
+.memory-list p{font-size:14px;line-height:1.85;color:var(--muted);margin-top:7px;overflow-wrap:anywhere}
+.memory-list .effects{margin-top:8px}
+.memory-list .effect{font-size:11px}
+@media(max-width:1000px){
+ .yearly-play .game-layout{grid-template-columns:minmax(0,1fr) 230px;gap:25px}
+ .year-card{padding:25px 24px}
+ .year-heading{gap:18px}
+ .year-heading h1{font-size:30px}
+ .year-stamp{flex-basis:66px;min-height:94px}
+ .year-stamp strong{font-size:39px}
+ .year-prose{font-size:17px}
+ .yearly-play .chapter-story h1{font-size:36px}
+}
+@media(max-width:720px){
+ .yearly-play .screen-nav{margin-bottom:9px}
+ .yearly-play .play-topline{gap:8px 14px;flex-wrap:wrap}
+ .yearly-play .chapter-progress{margin-bottom:18px}
+ .yearly-play .stats-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;padding-bottom:13px}
+ .yearly-play .stat>div{align-items:flex-start;flex-direction:column;gap:1px;font-size:11px;line-height:1.6}
+ .yearly-play .stat strong{font-size:19px;white-space:nowrap}
+ .yearly-play .stat small{font-size:9px}
+ .yearly-play .stat meter{margin-top:6px}
+ .yearly-play .build-details{margin-bottom:6px}
+ .yearly-play .game-layout{grid-template-columns:minmax(0,1fr);gap:27px}
+ .year-strip{margin-top:8px;margin-bottom:19px}
+ .year-strip li{gap:8px}
+ .year-strip li:before{top:17px}
+ .year-strip li>span{width:35px;min-height:35px;font-size:13px}
+ .year-strip li>small{font-size:10px;min-height:15px;line-height:1.4;padding-inline:2px}
+ .year-card{padding:22px 20px 21px;box-shadow:3px 4px 0 #e1e9dc}
+ .year-heading{gap:15px}
+ .year-heading h1{font-size:28px;line-height:1.3}
+ .year-heading .story-kicker{font-size:11px;margin-bottom:9px}
+ .year-stamp{flex-basis:61px;min-height:87px;padding:6px 4px 7px;border-top-width:4px}
+ .year-stamp strong{font-size:36px}
+ .year-stamp small{font-size:9px;min-height:13px}
+ .year-prose{font-size:16px;line-height:1.95;margin-top:20px}
+ .year-change{margin-top:21px;padding-top:16px}
+ .year-change .effect{font-size:12px}
+ .year-change .effects{gap:5px 13px}
+ .year-talents{font-size:12px;padding:10px 12px;margin-top:15px}
+ .reading-controls{margin-top:21px;padding-top:19px}
+ .next-year{align-items:flex-start;flex-direction:column;gap:9px}
+ .next-year .button{width:100%;justify-content:space-between;padding-inline:18px;min-height:52px}
+ .next-year>p{font-size:11px}
+ .auto-controls{margin-top:13px;gap:10px}
+ .auto-controls>button{font-size:12px;padding:9px 11px}
+ .auto-controls>label{font-size:11px;gap:7px}
+ .auto-controls select{font-size:16px;padding:7px 20px 7px 8px}
+ .auto-note{font-size:11px;line-height:1.8}
+ .year-sidebar .wish-panel{padding:20px}
+ .yearly-play .chapter-story{padding-top:5px}
+ .yearly-play .chapter-story h1{font-size:32px;line-height:1.25}
+ .yearly-play .chapter-story .story-body{font-size:16px;line-height:1.85}
+ .memories{margin-top:26px}
+ .memories>summary{font-size:14px;padding:16px 2px}
+ .memory-list>li{grid-template-columns:31px minmax(0,1fr);gap:13px;padding:17px 0}
+ .memory-age{font-size:21px}
+ .memory-list h3{font-size:14px}
+ .memory-list p{font-size:13px;line-height:1.85}
+ .memory-list .effect{font-size:10px}
+}
+@media(max-width:360px){
+ .year-card{padding:19px 16px}
+ .year-heading{gap:11px}
+ .year-heading h1{font-size:25px}
+ .year-stamp{flex-basis:54px;min-height:81px}
+ .year-stamp strong{font-size:33px}
+ .auto-controls{align-items:flex-start;flex-direction:column;gap:9px}
+ .auto-controls>label{justify-content:space-between;width:100%}
+}
+@media(prefers-reduced-motion:reduce){
+ .year-card,.year-strip li,.reading-controls button{animation:none;transition:none;scroll-behavior:auto}
+}
+.yearly-play .year-strip,.yearly-play .game-layout{scroll-margin-top:20px}
