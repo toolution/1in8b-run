@@ -2,7 +2,7 @@
 
 一款关于日常选择如何留下人生痕迹的虚构浏览器游戏。
 
-[简体中文游玩](https://1in8b.run/zh-hans/) · [English](https://1in8b.run/en/) · [한국어](https://1in8b.run/ko/) · [English introduction](README.md) · [反馈](https://github.com/git-sanbu/1in8b-run/issues)
+[简体中文游玩](https://1in8b.run/zh-hans/) · [English](https://1in8b.run/en/) · [한국어](https://1in8b.run/ko/) · [English introduction](README.md) · [反馈](https://github.com/toolution/1in8b-run/issues)
 
 2026 年 10 月 28 日版本重新实现了游戏引擎、情境与翻译、视觉设计，保留 **1 in 8 Billion** 名称和 **1in8b.run** 域名。
 
@@ -34,7 +34,7 @@
 
 [玩法](https://1in8b.run/zh-hans/help/) · [关于](https://1in8b.run/zh-hans/about/) · [隐私](https://1in8b.run/zh-hans/privacy/) · [条款](https://1in8b.run/zh-hans/terms/)
 
-本仓库用于介绍当前游戏和收集反馈。错误、建议或内容问题可通过 [GitHub Issues](https://github.com/git-sanbu/1in8b-run/issues) 提出；需要 GitHub 账号，内容公开。请勿发布私人地址、电话或其他敏感资料。
+本仓库用于介绍当前游戏和收集反馈。错误、建议或内容问题可通过 [GitHub Issues](https://github.com/toolution/1in8b-run/issues) 提出；需要 GitHub 账号，内容公开。请勿发布私人地址、电话或其他敏感资料。
 
 ## 玩法参考
 

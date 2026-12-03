@@ -52,7 +52,7 @@ function header(lang, page) {
 }
 function footer(lang) {
  const c = copy[lang];
- return `<footer class="site-footer"><div><a class="footer-brand" href="/${lang}/">1 in 8 Billion</a><p>${c.footer}</p></div><nav aria-label="${c.nav.about}">${Object.entries(c.nav).map(([path, label]) => `<a href="/${lang}/${path}/">${label}</a>`).join('')}<a href="https://github.com/git-sanbu/1in8b-run/issues" target="_blank" rel="noopener noreferrer">${c.contact}</a></nav></footer>`;
+ return `<footer class="site-footer"><div><a class="footer-brand" href="/${lang}/">1 in 8 Billion</a><p>${c.footer}</p></div><nav aria-label="${c.nav.about}">${Object.entries(c.nav).map(([path, label]) => `<a href="/${lang}/${path}/">${label}</a>`).join('')}<a href="https://github.com/toolution/1in8b-run/issues" target="_blank" rel="noopener noreferrer">${c.contact}</a></nav></footer>`;
 }
 function landing(lang) {
  const c = copy[lang];
@@ -60,7 +60,7 @@ function landing(lang) {
 }
 function pageContent(lang, page) {
  const c = copy[lang], p = c.pages[page];
- return `<article class="document"><a class="back-link" href="/${lang}/">‹ ${c.back}</a><h1>${p.title}</h1><p class="updated">${c.updated}</p>${p.sections.map(([title, body]) => `<section><h2>${title}</h2><p>${escape(body)}</p></section>`).join('')}${page === 'about' ? `<section><h2>${c.referencesTitle}</h2><p>${c.referencesBody}</p><p><a href="https://github.com/VickScarlet/remake" target="_blank" rel="noopener noreferrer">${c.referenceLink}</a> · <a href="/reference-license.txt">${c.noticeLink}</a></p></section>` : ''}<a class="support-link" href="https://github.com/git-sanbu/1in8b-run/issues" rel="noopener noreferrer" target="_blank">${c.contact} ↗</a></article>`;
+ return `<article class="document"><a class="back-link" href="/${lang}/">‹ ${c.back}</a><h1>${p.title}</h1><p class="updated">${c.updated}</p>${p.sections.map(([title, body]) => `<section><h2>${title}</h2><p>${escape(body)}</p></section>`).join('')}${page === 'about' ? `<section><h2>${c.referencesTitle}</h2><p>${c.referencesBody}</p><p><a href="https://github.com/VickScarlet/remake" target="_blank" rel="noopener noreferrer">${c.referenceLink}</a> · <a href="/reference-license.txt">${c.noticeLink}</a></p></section>` : ''}<a class="support-link" href="https://github.com/toolution/1in8b-run/issues" rel="noopener noreferrer" target="_blank">${c.contact} ↗</a></article>`;
 }
 const urls = [];
 for (const lang of Object.keys(languages)) {

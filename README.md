@@ -59,7 +59,7 @@ Sharing preserves the scenario, rules version and daily mode across language cha
 
 The talent draft, allocation, conditional events and replay collection were informed by the MIT-licensed [VickScarlet/remake](https://github.com/VickScarlet/remake), inspected at `f04888e202e5dfca0df48c51b8a099dc03cf08b4`. The implementation, fiction, translations and visual design here are independently authored. See `THIRD_PARTY_NOTICES.md`, `/reference-license.txt` and the About page. There is no affiliation or endorsement.
 
-The public [feedback repository](https://github.com/git-sanbu/1in8b-run) holds site information and issue templates. This directory is the implementation source.
+Use [GitHub Issues](https://github.com/toolution/1in8b-run/issues) to report a bug or suggest a change.
 
 ## Validation
 
