@@ -1,41 +1,68 @@
-# 1 in 8 Billion
+# 1 in 8 Billion — A year at a time (v3.1.0)
 
-A fictional browser game about the small choices that shape a life.
+Active source for **https://1in8b.run**, maintained by git-sanbu. A free, independently authored browser life game in English, Simplified Chinese and Korean.
 
-[Play in English](https://1in8b.run/en/) · [简体中文](https://1in8b.run/zh-hans/) · [한국어](https://1in8b.run/ko/) · [中文介绍](README.zh-CN.md) · [Feedback](https://github.com/git-sanbu/1in8b-run/issues)
+Choose a personal wish, pick or accept a talent build, and live through twelve turning points from 18 to 78. Read the outcome of each decision, then experience the four intervening years one at a time. Each year shows its own event, score changes and talent activations; the wish panel and memories reflect only the years already reached. The workshop, community table and journey storylines can grow, change direction or be left behind.
 
-The October 28, 2026 edition is a new implementation: a new game engine, independently written scenarios and translations, and a new visual design. It retains the **1 in 8 Billion** name and the **1in8b.run** domain.
+## Play loop
 
-## Build a life, then discover what follows
+- Six personal wishes with visible final-score and story-milestone conditions.
+- Quick start, or eight-card talent draft and twenty-point allocation.
+- Three recurring storylines, score trade-offs, and twelve named endings.
+- A year-by-year reading flow: an age-18 choice, its age-18 outcome, annual events at 19–22, then the next choice at 23. The last annual event is at 77; the retrospective is at 78.
+- Manual progression by default, with optional automatic reading at two speeds. It pauses at decisions and when leaving play or hiding the page. Earlier years can be reread in the memories.
+- A daily shared starting setting and draft, keyed to the UTC date. It has no ranking or completion deadline. Daily lives disable rerolls and carried talents.
+- A local shelf of the most recent twenty finished lives. Read a story without replacing the current life; replay its beginning with different choices.
+- A downloadable story, PNG life postcard, and JSON progress backup with local restore.
+- An optional carried talent for the next regular draft.
 
-Draft eight talents and choose three compatible strengths, with two free redraws. Distribute twenty starting points across four priorities. Begin at age 18, make twelve major decisions, and discover four conditional annual events after each. Look back on the story at age 78.
+Scores are fictional game mechanics, not demographics or an assessment of a person's worth. The game has no backend database, account, purchase, ad, analytics script or external font.
 
-Four fictional game scores reflect your choices: wellbeing, connection, craft, and reserves. There is no perfect life or required final score. The game uses no country probabilities, real-person profiles, or demographic model.
+## Develop and release
 
-- Choose from 18 talents and 6 fictional starting settings.
-- Discover a pool of 29 major scenarios and 36 annual event stories.
-- Collect 12 achievements and optionally carry one talent into the next draft.
-- Play in English, Simplified Chinese, or Korean.
-- Leave and continue using the same browser’s local save.
-- Download your completed story as a text file.
-- Share the starting scenario and rules edition. Other players choose their own builds, so later events can differ.
-- Continue earlier choices-edition saves under their original rules.
-- Start again after confirming that the current save will be replaced.
+```sh
+npm ci
+npm test
+npm run build
+PORT=4188 npm run dev
+```
 
-No account, payment, or cloud storage is required or provided. Clearing browser site data can remove the local save.
+The default preview port is 4178; this working copy uses 4188. All previews are marked `noindex, nofollow`.
 
-## Current release and retired pages
+```sh
+npm run build
+npm run deploy
+node scripts/verify-production.mjs CURRENT_VERSION_ID
+```
 
-The current release does not serve the previous bundles, scripts, artwork, page text, translations, or operator details. Legacy JavaScript, including `/a/en.8b7b880596.js` and `/local-api.js`, returns HTTP 410. Unsupported language editions and retired community, purchase, and statistics routes have been withdrawn.
+Deployment targets only Cloudflare Worker `one-in-eight-billion-forest` and custom domain `1in8b.run`. Production verification compares every built file with its live response bytes and checks retired scripts and language routing. Do not deploy the retired October 22 project.
 
-Older descriptions and images of the previous hosted version do not describe this release. This is an independently operated site, maintained by [git-sanbu](https://github.com/git-sanbu); it is not operated by or affiliated with 1in8b.life.
+## Architecture and compatibility
 
-## Information and support
+- `src/journey-engine.mjs`: version 3 rules, wishes, endings, daily seeds, bounded profile and archive restoration.
+- `src/journey-data.mjs`: independently authored three-language stories, outcomes, wishes and ending conditions.
+- `src/journey-copy.mjs`: current UI, help and privacy copy layered over the earlier dictionaries.
+- `src/yearly-playback.mjs`: independent reading projection, chronological memories and validated reading records. It reveals existing events without changing the rules.
+- `src/yearly-copy.mjs`: English, Chinese and Korean annual-reading labels and help/privacy additions.
+- `src/app.mjs`: setup, play, reading position, archives, sharing, postcard and backup flows.
+- `src/style.css`: responsive postcard / journal / bookshelf design.
+- `scripts/build.mjs`: deterministic hashed modules and fifteen localized HTML pages.
+- `worker.mjs`: route allowlist, retired-resource responses and security headers.
 
-[How to play](https://1in8b.run/en/help/) · [About](https://1in8b.run/en/about/) · [Privacy](https://1in8b.run/en/privacy/) · [Terms](https://1in8b.run/en/terms/)
+Release 3.1.0 changes the reading interface, not the game rules. Version 1, version 2 and version 3 engines and released event data remain frozen; new lives still use rules version 3. Earlier saves dispatch to their original engines and content, and version 1 does not acquire invented annual events. Tests include fixed hashes of earlier completed stories. Never change an already released ruleset's data in place: saves replay from the seed, build and choice sequence.
 
-This repository introduces the current game and collects website feedback. Use [GitHub Issues](https://github.com/git-sanbu/1in8b-run/issues) for bugs, suggestions, or content concerns. A GitHub account is required. Issues are public: do not post private addresses, phone numbers, or other sensitive material.
+Version 3 saves use the existing localStorage life key; the compatible collection schema adds endings, wishes and twenty archived runs. A separate structured reading record binds the exact run to its choice-outcome or annual-event position. It restores the current year after reload or language changes and accepts older boolean/result-screen records. A newly finished run enters the shelf only after the player advances from the final year to the retrospective; completing the twelfth choice alone does not archive it. Collection writes merge completed progress from other tabs. The active in-progress save is one slot per browser; the last write wins across tabs.
 
-## Game design reference
+Sharing preserves the scenario, rules version and daily mode across language changes. It excludes the player's build and choices. Backups include current progress, the shelf and `readingPosition`; the previous `reading` boolean remains for compatibility. Restore validates data before asking to replace the current browser's copy. See [the yearly-reading design](docs/YEARLY-READING-DESIGN.md) for timeline, projection and migration details.
 
-Talent drafting, initial allocation, conditional annual events, and replay collections were informed by [VickScarlet/remake](https://github.com/VickScarlet/remake), formerly lifeRestart (MIT; inspected commit `f04888e202e5dfca0df48c51b8a099dc03cf08b4`). This edition uses independently written code, stories, UI, and translations; upstream source and event sheets are not bundled. See the [reference license notice](https://1in8b.run/reference-license.txt). No affiliation or endorsement is claimed.
+## Reference and ownership
+
+The talent draft, allocation, conditional events and replay collection were informed by the MIT-licensed [VickScarlet/remake](https://github.com/VickScarlet/remake), inspected at `f04888e202e5dfca0df48c51b8a099dc03cf08b4`. The implementation, fiction, translations and visual design here are independently authored. See `THIRD_PARTY_NOTICES.md`, `/reference-license.txt` and the About page. There is no affiliation or endorsement.
+
+The public [feedback repository](https://github.com/git-sanbu/1in8b-run) holds site information and issue templates. This directory is the implementation source.
+
+## Validation
+
+Engine tests cover original-rule compatibility, deterministic replay, valid drafts, locked choices, conditional callbacks, goal conjunctions, ending reachability, daily date boundaries, corrupt saves, profile limits and duplicate-free archives. `tests/yearly-playback.test.mjs` covers the annual sequence, score reconciliation, future-state isolation, old rules, reading identity and cursor migration. These are coverage descriptions, not a record of a particular test run.
+
+Browser verification must cover all supported languages, mobile widths, a complete life through age 77, delayed archiving at 78, exact-year reload/resume, automatic-reading pauses, shared links, shelf isolation, downloads, backup cursor restore and failure paths. Record measured results and limits in the release evidence. No retention or player-satisfaction claim follows from these checks.
